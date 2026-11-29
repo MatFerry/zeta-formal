@@ -87,6 +87,7 @@ check "gram" zeta_z_gram "${gram_rtl[@]}" $comp/gram/zeta_z_gram.sv
 check "dataflow" em_dataflow_top "${rtl[@]}" $comp/dataflow/em_dataflow.sv
 check "dataflow bounded" em_dataflow_top -DZETA_DF_N_BOUND=2 -DZETA_DF_M_BOUND=2 \
     "${rtl[@]}" $comp/dataflow/em_dataflow.sv
+check "grid theorem" zeta_grid_zero_theorem $comp/theorem/zeta_grid_zero_theorem.sv
 for limbs in 1 2 3; do
     check "limb_mul z$((64 * limbs))" limb_mul_check_top -DZETA_LIMBS=$limbs rtl/common/mp/limb_mul.sv \
         rtl/arch/generic-sim/mul_tile.sv $comp/arith/limb_mul_check.sv

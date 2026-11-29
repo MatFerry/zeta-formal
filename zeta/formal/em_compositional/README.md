@@ -43,18 +43,27 @@ cd /path/to/zeta-formal/zeta
 jg
 ```
 
-Enter this command in the JasperGold Tcl console.
+Enter these commands in the JasperGold Tcl console. `source run.tcl`
+registers the commands. Each `zeta_run` invocation starts a check.
 
 ```tcl
 source run.tcl
+zeta_run rtl
 ```
 
-The default job is `dataflow_small`, which bounds both `N` and `M` at 2
-and uses the checked-in sources directly, without generating ROMs or a
-manifest. The GUI stays open for inspecting the properties and traces.
-To choose another single case, set `ZETA_KIND` and any case-specific
-environment variables in tcsh before launching `jg`. The table below lists
-the settings.
+With `ZETA_KIND` unset, `zeta_run rtl` selects `dataflow_small`, which
+bounds both `N` and `M` at 2 and runs directly from the checked-in sources.
+Pass a kind explicitly to select a case in the console, for example
+`zeta_run rtl exp_mpf`. You can also set `ZETA_KIND` and the case-specific
+environment variables in tcsh before launching `jg`. The table below
+lists the settings.
+
+To run the standalone [interval-exclusion check](#finite-width-interval-exclusion),
+enter the following in the same console.
+
+```tcl
+zeta_run theorem
+```
 
 ### Batch alternatives
 
@@ -155,7 +164,7 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 
 | Variable | Purpose |
 | --- | --- |
-| `ZETA_KIND` | `ctrl`, `unit_mul`, `unit_add`, `unit_npow`, `mag`, `e2e`, `gram`, `limb_mul`, `exp_mpf`, or `dataflow` for a single case |
+| `ZETA_KIND` | `ctrl`, `unit_mul`, `unit_add`, `unit_npow`, `mag`, `e2e`, `gram`, `limb_mul`, `exp_mpf`, `dataflow`, or `theorem` for a single case |
 | `ZETA_JOB` | Result file stem for a single case, defaults to the kind |
 | `ZETA_RESULTS_DIR` | Report directory. A suite uses a fresh directory. |
 | `ZETA_MANIFEST_DIR` | Optional directory containing the suite's `jobs.tsv` and `expected.tsv` |
@@ -450,6 +459,33 @@ function. For the exact zeta function on the critical line, the complex dot
 product also contains the cosine of the Hardy phase difference. Connecting
 the packed result to a sign change requires a positive phase cosine and a
 bound on numerical error that preserves the sign.
+
+## Finite-width interval exclusion
+
+`zeta_run theorem` runs a standalone SVA check of exact interval arithmetic.
+For one selected real or imaginary component, the check uses these premises.
+
+- The input is a legal Q16.16 off-line grid point, with
+  `1 <= sigma_raw <= 0xFFFF`, `sigma_raw != 0x8000`, and
+  `0 <= t_raw <= 0x7FFFFFFF`.
+- The endpoints are ordered (`lo <= hi`).
+- The endpoints `lo` and `hi`, signed RTL component `r`, and nonnegative
+  error bound `E` use the same exact dyadic scale. Both endpoint distances
+  satisfy `|r - lo| <= E` and `|r - hi| <= E`.
+- The RTL component satisfies the strict inequality `|r| > E`.
+
+The two distance bounds put the whole interval inside `[r - E, r + E]`.
+The strict inequality puts that interval entirely on one side of zero.
+`ap_grid_no_offline_zero` checks the finite-width implication, and
+`cp_grid_positive_interval` and `cp_grid_negative_interval` exercise both
+signs with nonzero error and distinct endpoints. The harness accepts
+128-bit operands and widens its differences to 129 bits.
+An external, rigorous analytic
+evaluation must establish that the true selected coordinate of ζ is in the
+real interval `[lo, hi]`. To conclude that ζ is nonzero throughout a
+requested off-line grid, certify the analytic enclosure and discharge the
+RTL obligations for every tile, then check that those tiles cover the
+requested grid. The workflow below tracks those obligations.
 
 ## One-request off-line proof and ProofGrid benchmark
 
