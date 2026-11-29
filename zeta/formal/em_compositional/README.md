@@ -18,6 +18,10 @@ output. The table says what each case is designed to check. See
 | `mag` | JasperGold | Equivalence of the Z64 magnitude checker and a bit-vector reference |
 | `lean` | Lean 4.36.0 | Exact magnitude comparison in a finite-width model of the decoded MPF datapath |
 | `e2e` | JasperGold | Packed RTL results, fixed and symbolic opposite-direction boxes, and one-request off-line error certificates |
+| `dataflow` | JasperGold | `euler_maclaurin_top` calls its units with exactly the operands of `zeta_em.py` and returns its result, units black-boxed |
+| `limb_mul` | JasperGold | The limb multiplier's wiring and adder tree, tiles black-boxed |
+| `exp_mpf` | JasperGold | The exponential unit against its reference algorithm, products cut |
+| `gram` | JasperGold | Sign change of the RTL Z(t) between two Gram points |
 
 `units` stands for the kinds `unit_mul`, `unit_add`, and `unit_npow`. The
 manifest names its cases `ctrl_proof`, `ctrl_small`, `unit_mul`, `unit_add`,
@@ -27,6 +31,56 @@ or `_p<steps>` for a point, `win_z<zero>_t<t_raw>_w<steps>` for a window,
 the released sign box.
 `lean` is a separate build. The Jasper suite and `summarize.py` do not
 include it.
+
+## Quick start
+
+Everything runs from the repository root, the directory that holds `rtl/`
+and `formal/`. Nothing needs installing or sourcing beyond JasperGold: put
+`jg` on `PATH` (for example with your site's module command). The scripts
+take no command-line arguments; every setting is an environment variable,
+read by `run.tcl` and listed in the table under "A single case" below.
+Prefixing the command with `env`, as here, sets them for that one launch
+and works the same in `sh`, `bash`, `csh`, and `tcsh`.
+
+Jobs that need no generated input (no Python): `ctrl`, `unit_mul`,
+`unit_add`, `unit_npow`, `mag`, `dataflow`, `limb_mul`, `exp_mpf`. For
+example, from tcsh or any other shell:
+
+```sh
+mkdir -p sim_build/zeta_compositional/proj
+env ZETA_KIND=dataflow ZETA_JOB=dataflow_small ZETA_DF_N_BOUND=2 ZETA_DF_M_BOUND=2 jg -batch formal/em_compositional/run.tcl -proj sim_build/zeta_compositional/proj/dataflow_small
+env ZETA_KIND=limb_mul ZETA_JOB=limb_mul_z192 ZETA_LIMBS=3 jg -batch formal/em_compositional/run.tcl -proj sim_build/zeta_compositional/proj/limb_mul_z192
+env ZETA_KIND=exp_mpf ZETA_JOB=exp_mpf_w64 ZETA_EXP_W=64 jg -batch formal/em_compositional/run.tcl -proj sim_build/zeta_compositional/proj/exp_mpf_w64
+```
+
+Each writes `sim_build/zeta_compositional/results/<ZETA_JOB>.tsv` (one line
+per property: job, property, type, status, trace length, time) and Jasper's
+CSV report next to it. Without `-batch` Jasper keeps its GUI open after the
+proof, for traces and further work; this was not tried here.
+
+Jobs that need generated input (`e2e`, `gram`, and the whole suite) need
+Python 3 with `mpmath` once, to write the ROMs and the case list under
+`sim_build/`:
+
+```sh
+python3 formal/euler_maclaurin/gen_tables.py
+python3 formal/em_compositional/gen_jobs.py --zeros 1
+```
+
+The whole suite in one session, from tcsh (the next section has the same in
+`sh`):
+
+```sh
+set session = `mktemp -d $cwd/sim_build/zeta_compositional/session.XXXXXXXX`
+env ZETA_RESULTS_DIR=$session/results jg -batch formal/em_compositional/run_suite.tcl -proj $session/jgproject >& $session/jasper.log
+python3 formal/em_compositional/summarize.py $session/results
+```
+
+`jg.f` lists the RTL every job analyzes, for use outside these scripts:
+`analyze -sv12 -f formal/em_compositional/jg.f` plus the job's harness
+files, which `jg.f` names. Not verified here: the exact spelling of the
+JasperGold options these scripts use (`-bbox_m`, `stopat`, `-tcl`), since
+JasperGold was not available where they were written.
 
 ## Running in one JasperGold session
 
@@ -82,7 +136,7 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 
 | Variable | Purpose |
 | --- | --- |
-| `ZETA_KIND` | `ctrl`, `unit_mul`, `unit_add`, `unit_npow`, `mag`, or `e2e` for a single case |
+| `ZETA_KIND` | `ctrl`, `unit_mul`, `unit_add`, `unit_npow`, `mag`, `e2e`, `gram`, `limb_mul`, `exp_mpf`, or `dataflow` for a single case |
 | `ZETA_JOB` | Result file stem for a single case, defaults to the kind |
 | `ZETA_RESULTS_DIR` | Report directory. A suite uses a fresh directory. |
 | `ZETA_MANIFEST_DIR` | Optional directory containing the suite's `jobs.tsv` and `expected.tsv` |
@@ -91,6 +145,10 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
 | `ZETA_ELABORATE_OPTIONS` | Extra `elaborate` options |
 | `ZETA_CTRL_N_BOUND`, `ZETA_CTRL_M_BOUND` | Optional count bounds for `ctrl` |
+| `ZETA_DF_N_BOUND`, `ZETA_DF_M_BOUND` | Optional bounds on N and M for `dataflow`; 0 or unset is unbounded |
+| `ZETA_LIMBS` | `limb_mul` width in 64-bit limbs, 1 to 4 |
+| `ZETA_EXP_W` | `exp_mpf` width, 64 or 128 |
+| `ZETA_GRAM_T0`, `ZETA_GRAM_T1`, `ZETA_GRAM_ROWS`, `ZETA_GRAM_EXPECT` | `gram` heights as `64'h` Q32.32 literals, RS table rows, and the optional two golden words as a `174'h` literal |
 | `ZETA_MAG_ASSUME_NORMALIZED` | `1` (default) for the normalized magnitude check, `0` for the unrestricted one |
 | `ZETA_SIGMA_LO/HI`, `ZETA_T_LO/HI` | Inclusive `e2e` box bounds, as sized 32-bit hex literals |
 | `ZETA_EXPECT_RE/IM`, `ZETA_ENTRY_ROWS`, `ZETA_RESET_ZERO` | Optional packed golden result, ROM slice size, and zero-initialized unreset registers for `e2e` |
