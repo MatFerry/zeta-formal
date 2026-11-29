@@ -9,6 +9,7 @@
 #   unit_npow  handshake contract of npow_s_kernel
 #   mag        magnitude checker against the exact reference
 #   e2e        full RTL on an input domain, a sign box, or an offline tile
+#   theorem    interval exclusion under explicit finite-grid contracts
 #
 # Not run by its author: JasperGold was not available where this was written.
 # Commands that may differ between Jasper releases are wrapped so that a
@@ -53,8 +54,8 @@ set results_dir [file normalize [zeta_env ZETA_RESULTS_DIR \
 cd [file normalize [file join [file dirname [info script]] ../..]]
 
 set kind [zeta_env ZETA_KIND ""]
-if {$kind ni {ctrl unit_mul unit_add unit_npow mag e2e gram limb_mul exp_mpf dataflow}} {
-    error "ZETA_KIND must be ctrl, unit_mul, unit_add, unit_npow, mag, e2e, gram, limb_mul, exp_mpf or dataflow, got '$kind'"
+if {$kind ni {ctrl unit_mul unit_add unit_npow mag e2e gram limb_mul exp_mpf dataflow theorem}} {
+    error "Unknown ZETA_KIND '$kind'. Choose ctrl, unit_mul, unit_add, unit_npow, mag, e2e, gram, limb_mul, exp_mpf, dataflow, or theorem."
 }
 set job [zeta_env ZETA_JOB $kind]
 if {![regexp {^[A-Za-z0-9_.-]+$} $job]} {
@@ -344,6 +345,12 @@ switch -- $kind {
         if {[zeta_int_env ZETA_RESET_ZERO 0]} {
             set reset_command {reset -expression {!rst_n} -non_resettable_regs 0}
         }
+    }
+    theorem {
+        set rtl {}
+        lappend extra_sources $here/theorem/zeta_grid_zero_theorem.sv
+        set top zeta_grid_zero_theorem
+        set reset_command {reset -none}
     }
 }
 

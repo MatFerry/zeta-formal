@@ -1,30 +1,49 @@
-# Start jg from zeta/ and enter source run.tcl in the JasperGold console.
-# With no case selected, run the small Euler–Maclaurin dataflow check.
-apply {{runner} {
-    if {[info exists ::env(ZETA_KIND)] && $::env(ZETA_KIND) ne ""} {
-        source $runner
-        return
-    }
+# Start jg from zeta/ and source this file in the JasperGold console.
+namespace eval ::zeta_gui {}
+set ::zeta_gui::runner [file join [file dirname [file normalize [info script]]] \
+    formal em_compositional run.tcl]
 
-    set defaults {
-        ZETA_KIND dataflow ZETA_JOB dataflow_small
-        ZETA_DF_N_BOUND 2 ZETA_DF_M_BOUND 2
+proc zeta_run {task {kind ""}} {
+    set settings {}
+    switch -- $task {
+        rtl {
+            if {$kind ne ""} {
+                if {$kind eq "theorem"} { error "Use zeta_run theorem" }
+                set settings [list ZETA_KIND $kind ZETA_JOB $kind]
+            } elseif {![info exists ::env(ZETA_KIND)] || $::env(ZETA_KIND) eq ""} {
+                set settings {
+                    ZETA_KIND dataflow ZETA_JOB dataflow_small
+                    ZETA_DF_N_BOUND 2 ZETA_DF_M_BOUND 2
+                }
+            } elseif {$::env(ZETA_KIND) eq "theorem"} {
+                error "Use zeta_run theorem"
+            }
+        }
+        theorem {
+            if {$kind ne ""} { error "Usage: zeta_run theorem" }
+            set settings {ZETA_KIND theorem ZETA_JOB grid_theorem}
+        }
+        default {
+            error "Usage: zeta_run rtl ?kind? or zeta_run theorem"
+        }
     }
     set saved {}
-    foreach {name value} $defaults {
+    foreach {name value} $settings {
         if {[info exists ::env($name)]} {
             dict set saved $name $::env($name)
         }
         set ::env($name) $value
     }
-    set code [catch {source $runner} message options]
-    foreach {name value} $defaults {
+    set caller_dir [pwd]
+    catch {source $::zeta_gui::runner} message options
+    foreach {name value} $settings {
         unset -nocomplain ::env($name)
     }
     dict for {name value} $saved {
         set ::env($name) $value
     }
-    if {$code != 0} {
-        return -options $options $message
-    }
-}} [file join [file dirname [file normalize [info script]]] formal em_compositional run.tcl]
+    cd $caller_dir
+    return -options $options $message
+}
+
+puts "Zeta GUI commands: zeta_run rtl ?kind?   or   zeta_run theorem"
