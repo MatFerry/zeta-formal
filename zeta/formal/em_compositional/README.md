@@ -34,13 +34,32 @@ include it.
 
 ## Quick start
 
-Everything runs from the repository root, the directory that holds `rtl/`
-and `formal/`. Nothing needs installing or sourcing beyond JasperGold: put
-`jg` on `PATH` (for example with your site's module command). The scripts
-take no command-line arguments; every setting is an environment variable,
-read by `run.tcl` and listed in the table under "A single case" below.
-Prefixing the command with `env`, as here, sets them for that one launch
-and works the same in `sh`, `bash`, `csh`, and `tcsh`.
+Put `jg` on your `PATH` using your site's JasperGold setup. In tcsh, change
+to the inner `zeta/` project directory, which contains `rtl/`, `formal/`,
+and `run.tcl`, and launch the GUI.
+
+```tcsh
+cd /path/to/zeta-formal/zeta
+jg
+```
+
+Enter this command in the JasperGold Tcl console.
+
+```tcl
+source run.tcl
+```
+
+The default job is `dataflow_small`, which bounds both `N` and `M` at 2
+and uses the checked-in sources directly, without generating ROMs or a
+manifest. The GUI stays open for inspecting the properties and traces.
+To choose another single case, set `ZETA_KIND` and any case-specific
+environment variables in tcsh before launching `jg`. The table below lists
+the settings.
+
+### Batch alternatives
+
+Run these commands from the same inner `zeta/` directory. The `env` prefix
+sets variables for one launch and works in tcsh and sh.
 
 Jobs that need no generated input (no Python): `ctrl`, `unit_mul`,
 `unit_add`, `unit_npow`, `mag`, `dataflow`, `limb_mul`, `exp_mpf`. For
