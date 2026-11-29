@@ -1,0 +1,49 @@
+# euler_maclaurin_top dataflow against zeta_em.py, units black-boxed
+# (formal/em_compositional/dataflow/em_dataflow.sv). From the repository root:
+#   sby -f --prefix sim_build/zeta_oss/dataflow formal/em_compositional/oss/dataflow.sby <task>
+# Tasks bound N and M with -D: n1m1 (N = M = 1), n2m2 (N, M <= 2).
+[tasks]
+cover_n2m2 n2m2
+bmc_n1m1 n1m1
+bmc_n2m2 n2m2
+pdr_n2m2 n2m2
+
+[options]
+cover_n2m2: mode cover
+cover_n2m2: depth 250
+bmc_n1m1: mode bmc
+bmc_n1m1: depth 150
+bmc_n2m2: mode bmc
+bmc_n2m2: depth 250
+pdr_n2m2: mode prove
+
+[engines]
+cover_n2m2: smtbmc bitwuzla
+bmc_n1m1: smtbmc bitwuzla
+bmc_n2m2: smtbmc bitwuzla
+pdr_n2m2: abc pdr
+
+[script]
+n1m1: read_slang --top em_dataflow_top -D OSS_TOP=em_dataflow_top -DZETA_DF_N_BOUND=1 -DZETA_DF_M_BOUND=1 --blackboxed-module npow_s_kernel --blackboxed-module mpf_mul --blackboxed-module mpf_add lzc.sv skid_buffer.sv mul_tile.sv limb_mul.sv limb_shift.sv limb_addsub.sv mpf_mul.sv mpf_add.sv fx_mul_mod1.sv exp_mpf.sv cexp_turns.sv npow_s_kernel.sv euler_maclaurin_top.sv em_dataflow.sv oss_reset.sv
+n2m2: read_slang --top em_dataflow_top -D OSS_TOP=em_dataflow_top -DZETA_DF_N_BOUND=2 -DZETA_DF_M_BOUND=2 --blackboxed-module npow_s_kernel --blackboxed-module mpf_mul --blackboxed-module mpf_add lzc.sv skid_buffer.sv mul_tile.sv limb_mul.sv limb_shift.sv limb_addsub.sv mpf_mul.sv mpf_add.sv fx_mul_mod1.sv exp_mpf.sv cexp_turns.sv npow_s_kernel.sv euler_maclaurin_top.sv em_dataflow.sv oss_reset.sv
+hierarchy -top em_dataflow_top
+# The unit outputs are free, as with "elaborate -bbox_m" in run.tcl.
+cutpoint -blackbox
+prep -top em_dataflow_top
+
+[files]
+lzc.sv rtl/common/prim/lzc.sv
+skid_buffer.sv rtl/common/prim/skid_buffer.sv
+mul_tile.sv rtl/arch/generic-sim/mul_tile.sv
+limb_mul.sv rtl/common/mp/limb_mul.sv
+limb_shift.sv rtl/common/mp/limb_shift.sv
+limb_addsub.sv rtl/common/mp/limb_addsub.sv
+mpf_mul.sv rtl/common/mp/mpf_mul.sv
+mpf_add.sv rtl/common/mp/mpf_add.sv
+fx_mul_mod1.sv rtl/common/fx/fx_mul_mod1.sv
+exp_mpf.sv rtl/common/fn/exp_mpf.sv
+cexp_turns.sv rtl/common/fn/cexp_turns.sv
+npow_s_kernel.sv rtl/common/zeta/npow_s_kernel.sv
+euler_maclaurin_top.sv rtl/common/zeta/euler_maclaurin_top.sv
+em_dataflow.sv formal/em_compositional/dataflow/em_dataflow.sv
+oss_reset.sv formal/em_compositional/oss/oss_reset.sv

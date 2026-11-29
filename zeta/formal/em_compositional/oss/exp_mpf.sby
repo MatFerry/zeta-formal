@@ -1,0 +1,36 @@
+# exp_mpf against the expln.py algorithm with its three products cut
+# (formal/em_compositional/arith/exp_mpf_check.sv). From the repository root:
+#   sby -f --prefix sim_build/zeta_oss/exp_mpf formal/em_compositional/oss/exp_mpf.sby <task>
+# bmc64: every request finishing within the bound, Z64; prove64: unbounded;
+# cover64: the three covers. A request takes TERMS + 3 = 25 cycles at Z64.
+[tasks]
+bmc64
+prove64
+cover64
+
+[options]
+bmc64: mode bmc
+bmc64: depth 60
+prove64: mode prove
+prove64: depth 40
+cover64: mode cover
+cover64: depth 40
+
+[engines]
+bmc64: smtbmc bitwuzla
+prove64: abc pdr
+cover64: smtbmc bitwuzla
+
+[script]
+read_slang --top exp_mpf_check_top -D OSS_TOP=exp_mpf_check_top -DZETA_EXP_W=64 exp_mpf.sv exp_mpf_check.sv oss_reset.sv
+prep -top exp_mpf_check_top
+flatten
+# The products become free values each cycle: no multiplier in the model.
+cutpoint w:dut.p_mulk w:dut.p_kln2 w:dut.p_horner
+opt_clean
+
+[files]
+exp_mpf.sv rtl/common/fn/exp_mpf.sv
+exp_mpf_check.sv formal/em_compositional/arith/exp_mpf_check.sv
+oss_reset.sv formal/em_compositional/oss/oss_reset.sv
+rtl/common/fn/tables/expln_w64_exp.mem rtl/common/fn/tables/expln_w64_exp.mem

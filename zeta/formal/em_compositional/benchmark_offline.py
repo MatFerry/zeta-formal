@@ -121,9 +121,12 @@ def run_profile(
     log_path = directory / "jasper.log"
     started = datetime.now(UTC).isoformat()
     start = monotonic()
-    with log_path.open("wb") as log, subprocess.Popen(
-        command, cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT
-    ) as process:
+    with (
+        log_path.open("wb") as log,
+        subprocess.Popen(
+            command, cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT
+        ) as process,
+    ):
         jasper_exit = process.wait()
     elapsed = monotonic() - start
     with (directory / "summary.txt").open("wb") as log:
@@ -283,11 +286,11 @@ def main() -> int:
         eighty = profile_reports["eighty-host"]["elapsed_seconds"]
         assert isinstance(one, float) and isinstance(eighty, float)
         comparison["wall_clock_ratio_one_to_eighty_requested_profiles"] = one / eighty
-        print(f"Wall-clock ratio for the two requested profiles {one / eighty:.2f}×")
+        print(f"Wall-clock ratio for the two requested profiles {one / eighty:.2f}x")
     else:
         print("No ratio: the two profiles did not conclusively resolve identical obligations.")
     write_json(run_dir / "comparison.json", comparison)
-    print("Confirm actual worker use from site scheduler or Jasper logs before interpreting scaling.")
+    print("Check Jasper or scheduler logs for actual worker counts before interpreting scaling.")
     return 0 if comparable else 2
 
 

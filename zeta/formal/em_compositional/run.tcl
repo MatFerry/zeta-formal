@@ -53,8 +53,8 @@ set results_dir [file normalize [zeta_env ZETA_RESULTS_DIR \
 cd [file normalize [file join [file dirname [info script]] ../..]]
 
 set kind [zeta_env ZETA_KIND ""]
-if {$kind ni {ctrl unit_mul unit_add unit_npow mag e2e}} {
-    error "ZETA_KIND must be ctrl, unit_mul, unit_add, unit_npow, mag or e2e, got '$kind'"
+if {$kind ni {ctrl unit_mul unit_add unit_npow mag e2e gram limb_mul exp_mpf dataflow}} {
+    error "ZETA_KIND must be ctrl, unit_mul, unit_add, unit_npow, mag, e2e, gram, limb_mul, exp_mpf or dataflow, got '$kind'"
 }
 set job [zeta_env ZETA_JOB $kind]
 if {![regexp {^[A-Za-z0-9_.-]+$} $job]} {
@@ -81,6 +81,8 @@ set defines {}
 set extra_sources {}
 set elaborate_options {}
 set clock_command {clock clk}
+# Signals cut after elaboration (free values), for the abstracted multipliers.
+set stopat_signals {}
 set reset_command {reset -expression {!rst_n}}
 
 switch -- $kind {
@@ -245,6 +247,104 @@ switch -- $kind {
             set reset_command {reset -expression {!rst_n} -non_resettable_regs 0}
         }
     }
+    dataflow {
+        # euler_maclaurin_top against zeta_em.py with the three units
+        # black-boxed; see dataflow/em_dataflow.sv.
+        set n_bound [zeta_int_env ZETA_DF_N_BOUND 0]
+        set m_bound [zeta_int_env ZETA_DF_M_BOUND 0]
+        if {$n_bound < 0 || $n_bound > 16777215 || $m_bound < 0 || $m_bound > 4095} {
+            error "Dataflow bounds must fit the unsigned N and M input widths"
+        }
+        lappend defines +define+ZETA_DF_N_BOUND=$n_bound +define+ZETA_DF_M_BOUND=$m_bound
+        lappend extra_sources $here/dataflow/em_dataflow.sv
+        set top em_dataflow_top
+        set elaborate_options {-bbox_m {npow_s_kernel mpf_mul mpf_add}}
+    }
+    limb_mul {
+        # limb_mul with the multiplier tiles black-boxed; see arith/limb_mul_check.sv.
+        set limbs [zeta_int_env ZETA_LIMBS 1]
+        if {$limbs ni {1 2 3 4}} {
+            error "ZETA_LIMBS must be 1, 2, 3 or 4, got '$limbs'"
+        }
+        set rtl {rtl/common/mp/limb_mul.sv rtl/arch/generic-sim/mul_tile.sv}
+        lappend defines +define+ZETA_LIMBS=$limbs
+        lappend extra_sources $here/arith/limb_mul_check.sv
+        set top limb_mul_check_top
+        set elaborate_options {-bbox_m mul_tile}
+    }
+    exp_mpf {
+        # exp_mpf against the expln.py algorithm with its products cut; see
+        # arith/exp_mpf_check.sv.
+        set width [zeta_int_env ZETA_EXP_W 64]
+        if {$width ni {64 128}} {
+            error "ZETA_EXP_W must be 64 or 128, got '$width'"
+        }
+        if {![file isfile rtl/common/fn/tables/expln_w${width}_exp.mem]} {
+            error "Missing DUT ROM rtl/common/fn/tables/expln_w${width}_exp.mem."
+        }
+        set rtl {rtl/common/fn/exp_mpf.sv}
+        lappend defines +define+ZETA_EXP_W=$width
+        lappend extra_sources $here/arith/exp_mpf_check.sv
+        set top exp_mpf_check_top
+        set stopat_signals {dut.p_mulk dut.p_kln2 dut.p_horner}
+    }
+    gram {
+        # Z(t) at two heights through rs_z_unit and rs_power_sum.
+        set rtl {
+            rtl/common/prim/lzc.sv
+            rtl/arch/generic-sim/mul_tile.sv
+            rtl/common/mp/limb_mul.sv
+            rtl/common/mp/limb_shift.sv
+            rtl/common/mp/limb_addsub.sv
+            rtl/common/mp/mpf_mul.sv
+            rtl/common/mp/mpf_add.sv
+            rtl/common/mp/mpf_recip.sv
+            rtl/common/fx/fx_mul_mod1.sv
+            rtl/common/fn/log_mpf.sv
+            rtl/common/fn/exp_mpf.sv
+            rtl/common/fn/cexp_turns.sv
+            rtl/common/fn/cexp_pipe.sv
+            rtl/common/fn/theta_turns.sv
+            rtl/common/zeta/rs_power_sum.sv
+            rtl/common/zeta/rs_z_unit.sv
+        }
+        foreach rom {cexp_w64 expln_w64_exp expln_w128_exp expln_w128_ln theta_w64_fx theta_w64_mpf rsck_w64} {
+            if {![file isfile rtl/common/fn/tables/$rom.mem]} {
+                error "Missing DUT ROM rtl/common/fn/tables/$rom.mem."
+            }
+        }
+        foreach name {ZETA_GRAM_T0 ZETA_GRAM_T1} {
+            set literal [zeta_env $name ""]
+            if {$literal eq ""} {
+                error "$name must be set, as a 64'h<hex> Q32.32 height"
+            }
+            lappend bounds_$name [zeta_hex_value $name $literal 64]
+            lappend defines "+define+$name=$literal"
+        }
+        if {[set bounds_ZETA_GRAM_T0] >= [set bounds_ZETA_GRAM_T1]} {
+            error "ZETA_GRAM_T0 must be below ZETA_GRAM_T1"
+        }
+        set rows [zeta_int_env ZETA_GRAM_ROWS 0]
+        if {$rows < 1 || $rows > 16777215} {
+            error "ZETA_GRAM_ROWS must be a positive row count"
+        }
+        if {![file isfile sim_build/zeta_compositional/rom/rs_entries_$rows.mem]} {
+            error "Missing RS table rs_entries_$rows.mem. Run gen_jobs.py first."
+        }
+        lappend defines +define+ZETA_GRAM_ROWS=$rows
+        set literal [zeta_env ZETA_GRAM_EXPECT ""]
+        if {$literal ne ""} {
+            zeta_hex_value ZETA_GRAM_EXPECT $literal 174
+            lappend defines "+define+ZETA_GRAM_EXPECT=$literal"
+        }
+        lappend extra_sources $here/gram/zeta_z_gram.sv
+        set top zeta_z_gram
+        # rs_z_unit and theta_turns now reset their launch strobes, so the
+        # start state is free, as for the other cases.
+        if {[zeta_int_env ZETA_RESET_ZERO 0]} {
+            set reset_command {reset -expression {!rst_n} -non_resettable_regs 0}
+        }
+    }
 }
 
 set max_trace_length [zeta_env ZETA_MAX_TRACE_LENGTH ""]
@@ -262,6 +362,9 @@ analyze -sv12 {*}$defines {*}$rtl {*}$extra_sources
 elaborate -top $top -disable_auto_bbox {*}$elaborate_options {*}[zeta_env ZETA_ELABORATE_OPTIONS ""]
 {*}$clock_command
 {*}$reset_command
+foreach signal $stopat_signals {
+    stopat $signal
+}
 
 if {$proofgrid_tcl ne ""} {
     puts "Loading ProofGrid setup [file tail $proofgrid_tcl]"

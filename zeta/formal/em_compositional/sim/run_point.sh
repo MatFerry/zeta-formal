@@ -11,10 +11,15 @@
 # Needs the ROMs from formal/euler_maclaurin/gen_tables.py.
 # ZETA_SIM_BUILD sets the build directory, ZETA_SIM_JOBS the build parallelism (default 4).
 # ZETA_EPS_EXP and ZETA_EPS_FROM_RE_ONEHALF_EXP match the Jasper settings.
+# ZETA_SIGN_BOX="<sigma_raw hex> <t_raw hex>" makes the arguments the low corner
+# and this the high corner of a grid cell: the replay then runs the four
+# corners and the middle column, and the sign-change assertions. The two sigma
+# values must have an even sum. ZETA_BOX_EXPECT_RE/IM (522'h<hex>, as in
+# jobs.tsv) enable ap_box_matches_golden in that mode.
 # ZETA_EXPECT_RE and ZETA_EXPECT_IM (both or neither, 87'h<hex> as in jobs.tsv)
 # enable ap_matches_golden. Without them the packed result is only printed.
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,15p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,19p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -54,6 +59,40 @@ if [[ -n ${ZETA_EXPECT_RE:-} || -n ${ZETA_EXPECT_IM:-} ]]; then
     expect_tag=_${ZETA_EXPECT_RE#*h}_${ZETA_EXPECT_IM#*h}
 fi
 
+sigma_hi=$sigma
+t_hi=$t
+box=()
+box_tag=
+if [[ -n ${ZETA_SIGN_BOX:-} ]]; then
+    read -r sigma_hi t_hi extra <<<"$ZETA_SIGN_BOX"
+    sigma_hi=${sigma_hi#0x}
+    t_hi=${t_hi#0x}
+    if [[ -n ${extra:-} || ! $sigma_hi =~ ^[0-9a-fA-F]{1,8}$ || ! $t_hi =~ ^[0-9a-fA-F]{1,8}$ ]] ||
+       (( 16#$sigma_hi <= 16#$sigma || 16#$sigma_hi >= 0x10000 ||
+          16#$t_hi <= 16#$t || 16#$t_hi >= 0x80000000 ||
+          (16#$sigma_hi + 16#$sigma) % 2 != 0 )); then
+        printf 'ZETA_SIGN_BOX must be "<sigma_raw hex> <t_raw hex>" above the low corner, sigma sum even\n' >&2
+        exit 2
+    fi
+    if (( ${#expect[@]} )); then
+        printf 'Use ZETA_BOX_EXPECT_RE/IM, not ZETA_EXPECT_RE/IM, with ZETA_SIGN_BOX\n' >&2
+        exit 2
+    fi
+    printf -v sigma_hi '%08x' "$((16#$sigma_hi))"
+    printf -v t_hi '%08x' "$((16#$t_hi))"
+    box=(-DZETA_SIGN_BOX=1)
+    box_tag=_box_${sigma_hi}_${t_hi}
+    if [[ -n ${ZETA_BOX_EXPECT_RE:-} || -n ${ZETA_BOX_EXPECT_IM:-} ]]; then
+        words="^522'h([0-3][0-9a-fA-F]{130}|[0-9a-fA-F]{1,130})$"
+        if [[ ! ${ZETA_BOX_EXPECT_RE:-} =~ $words || ! ${ZETA_BOX_EXPECT_IM:-} =~ $words ]]; then
+            printf "Set both ZETA_BOX_EXPECT_RE and ZETA_BOX_EXPECT_IM to 522'h<hex> literals, or neither\n" >&2
+            exit 2
+        fi
+        box+=("-DZETA_BOX_EXPECT_RE=$ZETA_BOX_EXPECT_RE" "-DZETA_BOX_EXPECT_IM=$ZETA_BOX_EXPECT_IM")
+        box_tag+=_$(printf "%s" "$ZETA_BOX_EXPECT_RE$ZETA_BOX_EXPECT_IM" | cksum | cut -d" " -f1)
+    fi
+fi
+
 for rom in entries_released inv_np2 bern; do
     if [[ ! -r sim_build/zeta_formal/$rom.mem ]]; then
         printf 'Missing %s. Run python3 formal/euler_maclaurin/gen_tables.py first.\n' "sim_build/zeta_formal/$rom.mem" >&2
@@ -66,11 +105,12 @@ build_root=${ZETA_SIM_BUILD:-$repo/sim_build/zeta_compositional}
 if [[ $build_root == *[[:space:]]* ]]; then build_root=${TMPDIR:-/tmp}/zeta_compositional_sim; fi
 if [[ $build_root == *[[:space:]]* ]]; then build_root=/tmp/zeta_compositional_sim; fi
 mkdir -p -- "$build_root"
-build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}
+build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}
 
 verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTITOP -O2 -j "${ZETA_SIM_JOBS:-4}" \
-    "-DZETA_SIGMA_LO=32'h$sigma" "-DZETA_SIGMA_HI=32'h$sigma" \
-    "-DZETA_T_LO=32'h$t" "-DZETA_T_HI=32'h$t" \
+    "-DZETA_SIGMA_LO=32'h$sigma" "-DZETA_SIGMA_HI=32'h$sigma_hi" \
+    "-DZETA_T_LO=32'h$t" "-DZETA_T_HI=32'h$t_hi" \
+    ${box[@]+"${box[@]}"} \
     "-DZETA_EPS_EXP=$eps_exp" "-DZETA_EPS_FROM_RE_ONEHALF_EXP=$sigma_eps_exp" \
     ${expect[@]+"${expect[@]}"} \
     --top tb_point --Mdir "$build" -o sim \

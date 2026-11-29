@@ -69,6 +69,32 @@ check "e2e point" zeta_em_e2e "${point[@]}" -DZETA_ENTRY_ROWS=43 \
 check "e2e window" zeta_em_e2e "-DZETA_SIGMA_LO=32'h00007ffc" "-DZETA_SIGMA_HI=32'h00008004" \
     "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" -DZETA_ENTRY_ROWS=43 \
     "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e sign box" zeta_em_e2e -DZETA_SIGN_BOX=1 "-DZETA_SIGMA_LO=32'h00007fff" \
+    "-DZETA_SIGMA_HI=32'h00008001" "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227e" \
+    -DZETA_ENTRY_ROWS=43 "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e symbolic box" zeta_em_e2e -DZETA_SYMBOLIC_BOX=1 \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+# Use valid packed constants to exercise the certificate elaboration guards.
+check "e2e off-line certificate" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 \
+    "-DZETA_SIGMA_LO=32'h00007fff" "-DZETA_SIGMA_HI=32'h00007fff" \
+    "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \
+    "-DZETA_CERT_RTL_LO=87'h0000018000000000000000" \
+    "-DZETA_CERT_RTL_HI=87'h0000018000000000000000" \
+    "-DZETA_CERT_ERROR=87'h0000008000000000000000" \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+gram_rtl=(rtl/common/prim/lzc.sv rtl/arch/generic-sim/mul_tile.sv rtl/common/mp/limb_mul.sv rtl/common/mp/limb_shift.sv rtl/common/mp/limb_addsub.sv rtl/common/mp/mpf_mul.sv rtl/common/mp/mpf_add.sv rtl/common/mp/mpf_recip.sv rtl/common/fx/fx_mul_mod1.sv rtl/common/fn/log_mpf.sv rtl/common/fn/exp_mpf.sv rtl/common/fn/cexp_turns.sv rtl/common/fn/cexp_pipe.sv rtl/common/fn/theta_turns.sv rtl/common/zeta/rs_power_sum.sv rtl/common/zeta/rs_z_unit.sv)
+check "gram" zeta_z_gram "${gram_rtl[@]}" $comp/gram/zeta_z_gram.sv
+check "dataflow" em_dataflow_top "${rtl[@]}" $comp/dataflow/em_dataflow.sv
+check "dataflow bounded" em_dataflow_top -DZETA_DF_N_BOUND=2 -DZETA_DF_M_BOUND=2 \
+    "${rtl[@]}" $comp/dataflow/em_dataflow.sv
+for limbs in 1 2 3; do
+    check "limb_mul z$((64 * limbs))" limb_mul_check_top -DZETA_LIMBS=$limbs rtl/common/mp/limb_mul.sv \
+        rtl/arch/generic-sim/mul_tile.sv $comp/arith/limb_mul_check.sv
+done
+for width in 64 128; do
+    check "exp_mpf w$width" exp_mpf_check_top -DZETA_EXP_W=$width rtl/common/fn/exp_mpf.sv \
+        $comp/arith/exp_mpf_check.sv
+done
 check "sim tb_point" tb_point "${point[@]}" "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv \
     $comp/ctrl/em_ctrl_checker.sv $comp/ctrl/em_ctrl_top.sv $comp/sim/tb_point.sv
 

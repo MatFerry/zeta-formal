@@ -202,6 +202,50 @@ def fixed_jobs(eps_exp: int = -16) -> list[Job]:
         job.expect(prop, "covered")
     jobs.append(job)
 
+    # The top-level dataflow against zeta_em.py, units black-boxed: unbounded,
+    # and with N, M <= 2.
+    df_asserts = (
+        "ap_df_launch_kind",
+        "ap_df_npow_operands",
+        "ap_df_mul_operands",
+        "ap_df_add_operands",
+        "ap_df_bern_beat",
+        "ap_df_result",
+    )
+    for name, bounds in (
+        ("dataflow_proof", {}),
+        ("dataflow_small", {"ZETA_DF_N_BOUND": "2", "ZETA_DF_M_BOUND": "2"}),
+    ):
+        job = Job(name, "dataflow", **bounds)
+        for prop in df_asserts:
+            job.expect(prop, "pass")
+        job.expect("cp_df_result_full", "covered").expect("cp_df_result_ps_only", "covered")
+        jobs.append(job)
+
+    # Multiplier abstraction: the limb_mul tree with black-box tiles, and
+    # exp_mpf against its reference algorithm with the products cut.
+    for limbs in (1, 2, 3):
+        job = Job(f"limb_mul_z{64 * limbs}", "limb_mul", ZETA_LIMBS=str(limbs))
+        for prop in ("ap_tile_operands", "ap_product_is_sum", "ap_valid_latency"):
+            job.expect(prop, "pass")
+        job.expect("cp_result", "covered")
+        jobs.append(job)
+    for width in (64, 128):
+        job = Job(f"exp_mpf_w{width}", "exp_mpf", ZETA_EXP_W=str(width))
+        for prop in (
+            "ap_exp_enum_in_sync",
+            "ap_exp_one_result",
+            "ap_exp_result",
+            "ap_exp_horner_steps",
+            "ap_exp_mulk_operand",
+            "ap_exp_kln2_operand",
+            "ap_exp_horner_operands",
+        ):
+            job.expect(prop, "pass")
+        for prop in ("cp_exp_computed", "cp_exp_early", "cp_exp_fx_mode"):
+            job.expect(prop, "covered")
+        jobs.append(job)
+
     # Without normalization the checker is only conservative.
     job = Job("mag_unnormalized", "mag", ZETA_MAG_ASSUME_NORMALIZED="0", **mag_eps)
     job.expect("ap_checker_matches_reference", "cex")
@@ -479,6 +523,72 @@ def symbolic_box_job() -> Job:
     return job
 
 
+def gram_jobs(args: argparse.Namespace) -> list[Job]:
+    """Z(t) at consecutive Gram points g_n, g_n+1 on the RTL Z(t) path.
+
+    Hardy's Z has sign (-1)^n at g_n while Gram's law holds (first failure
+    at n = 126), so a sign change between consecutive Gram points shows a
+    zero of zeta on the critical line between them. The expected outcome of
+    ap_gram_sign_change comes from the bit-true model either way.
+    """
+    if args.gram_intervals == 0:
+        return []
+    sys.path.insert(0, str(REPO / "host"))
+    try:
+        import mpmath as mp
+
+        from zetafpga.golden import mpfloat as mf
+        from zetafpga.golden import rs_pipe, rs_z, theta
+        from zetafpga.kernel.rs_setup import rs_entry
+    except ImportError as error:
+        sys.exit(f"Gram cases need mpmath and the host model ({error}); pass --gram-intervals 0.")
+    fmt = mf.Format(limbs=1)
+    phw, bw = fmt.width + 32, fmt.width + 64
+    t_min = theta.load_cfg(fmt.width).t_min
+    jobs = []
+    for n in range(args.gram_from, args.gram_from + args.gram_intervals):
+        with mp.workdps(40):
+            heights = [int(mp.nint(mp.grampoint(k) * (1 << 32))) for k in (n, n + 1)]
+        if heights[0] < t_min << 32:
+            sys.exit(f"g_{n} is below t_min = {t_min} of the Z(t) unit; use --gram-from >= 1")
+        preps = [rs_z.z_prep(t_fx, fmt) for t_fx in heights]
+        rows = max(prep.n for prep in preps)
+        rom = OUT / "rom" / f"rs_entries_{rows}.mem"
+        entries = [rs_entry(k, fmt, bw) for k in range(1, rows + 1)]
+        rom.parent.mkdir(parents=True, exist_ok=True)
+        rom.write_text(
+            "".join(f"{(lnn2pi << fmt.mpw) | mf.pack(amp, fmt):056x}\n" for lnn2pi, amp in entries),
+            encoding="ascii",
+        )
+        job = Job(
+            f"gram_{n:04d}",
+            "gram",
+            ZETA_GRAM_T0=f"64'h{heights[0]:016x}",
+            ZETA_GRAM_T1=f"64'h{heights[1]:016x}",
+            ZETA_GRAM_ROWS=str(rows),
+        )
+        for prop in ("ap_gram_rom_covers", "ap_gram_result_expected"):
+            job.expect(prop, "pass")
+        job.expect("cp_gram_first", "covered").expect("cp_gram_done", "covered")
+        if args.no_golden:
+            job.expect("ap_gram_sign_change", "observe")
+            jobs.append(job)
+            continue
+        words = []
+        for t_fx, prep in zip(heights, preps, strict=True):
+            s_re, s_im = rs_pipe.rs_power_sum(t_fx, entries[: prep.n], fmt, phw, bw)
+            words.append(mf.pack(rs_z.z_post(prep, s_re, s_im, fmt), fmt))
+        job.env["ZETA_GRAM_EXPECT"] = f"174'h{(words[1] << 87) | words[0]:044x}"
+        job.expect("ap_gram_matches_golden", "pass")
+        values = [word_value(word) for word in words]
+        changes = all(v is not None and v != 0 for v in values) and ((values[0] or 0) < 0) != (
+            (values[1] or 0) < 0
+        )
+        job.expect("ap_gram_sign_change", "pass" if changes else "cex")
+        jobs.append(job)
+    return jobs
+
+
 def check_points() -> None:
     """Recompute ZERO_POINTS from the true zeta function with mpmath."""
     import mpmath as mp
@@ -532,6 +642,13 @@ def main() -> None:
     parser.add_argument(
         "--symbolic-box", action="store_true", help="add a released sign-box case after fixed boxes"
     )
+    parser.add_argument(
+        "--gram-intervals",
+        type=int,
+        default=3,
+        help="Z(t) sign cases for the Gram intervals [g_n, g_n+1] from --gram-from (0 for none)",
+    )
+    parser.add_argument("--gram-from", type=int, default=1, help="first Gram index n (>= 1)")
     parser.add_argument("--no-golden", action="store_true")
     parser.add_argument(
         "--check-points", action="store_true", help="recompute ZERO_POINTS with mpmath and exit"
@@ -549,6 +666,8 @@ def main() -> None:
         parser.error("--zeros and --window-zeros must be between 0 and 50")
     if not 0 <= args.box_zeros <= 50 or not 1 <= args.box_sigma < SIGMA_HALF:
         parser.error("--box-zeros must be between 0 and 50, --box-sigma between 1 and 32767")
+    if not 0 <= args.gram_intervals <= 10000 or args.gram_from < 1:
+        parser.error("--gram-intervals must be between 0 and 10000, --gram-from at least 1")
     if not (0 <= args.offsets < SIGMA_HALF and 0 <= args.window < SIGMA_HALF):
         parser.error("--offsets and --window must keep sigma in its legal domain")
     if not all(
@@ -564,6 +683,7 @@ def main() -> None:
         + point_jobs(args, golden)
         + window_jobs(args, golden)
         + box_jobs(args, golden)
+        + gram_jobs(args)
     )
     if args.symbolic_box:
         jobs.append(symbolic_box_job())
