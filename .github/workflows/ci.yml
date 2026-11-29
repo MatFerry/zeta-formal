@@ -4,12 +4,18 @@ on:
   push:
   pull_request:
 
+defaults:
+  run:
+    working-directory: zeta
+
 jobs:
   python:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: zeta
       - run: uv sync --dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -24,13 +30,20 @@ jobs:
         with:
           github-token: ${{ github.token }}
           version: '2026-07-11'
-      - run: ./scripts/lint.sh --rtl-only
+      - run: |
+          verilator --version
+          for top in skid_buffer limb_mul_ks sincos_turns zeta_engine; do
+            echo "== verilator --lint-only $top =="
+            verilator --lint-only -Wall --top-module "$top" -f rtl/filelists/generic-sim.f
+          done
 
   sim-smoke:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: zeta
       - uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
         with:
           github-token: ${{ github.token }}
