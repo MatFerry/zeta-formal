@@ -1,18 +1,25 @@
 # Offline bundles
 
-[fpga-zeta-516210a-offline.tar](fpga-zeta-516210a-offline.tar)
+[fpga-zeta-986a861-offline.tar](fpga-zeta-986a861-offline.tar)
 contains the complete tracked `zeta/` and top-level `rtl/` trees at
-commit `516210a`, plus the four generated Euler–Maclaurin ROM files in
+commit `986a861`, plus the four generated Euler–Maclaurin ROM files in
 `zeta/sim_build/zeta_formal/`.
 
-[SHA-256](fpga-zeta-516210a-offline.tar.sha256) · [MD5](fpga-zeta-516210a-offline.tar.md5)
+[SHA-256](fpga-zeta-986a861-offline.tar.sha256) · [MD5](fpga-zeta-986a861-offline.tar.md5)
 
 On Unix, verify and unpack the bundle from the directory containing both files.
 
 ```sh
-sha256sum -c fpga-zeta-516210a-offline.tar.sha256
-tar -xf fpga-zeta-516210a-offline.tar
-cd fpga-zeta-516210a/zeta
+sha256sum -c fpga-zeta-986a861-offline.tar.sha256
+tar -xf fpga-zeta-986a861-offline.tar
+cd fpga-zeta-986a861/zeta
+jg
+```
+
+In the JasperGold GUI console, run the small dataflow check.
+
+```tcl
+source run.tcl
 ```
 
 The standalone JasperGold launcher can use the ROMs provided in the bundle.
