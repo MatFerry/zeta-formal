@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "q_fraction_bits": 16,
+  "arb_python_flint_version": "0.9.0",
+  "arb_precision_bits": 128,
+  "max_tiles": 256,
+  "requested_bounds_raw": {
+    "sigma_lo": 32769,
+    "sigma_hi": 32769,
+    "t_lo": 926333,
+    "t_hi": 926333
+  },
+  "coverage": {
+    "requested_grid_points": 1,
+    "excluded_center_grid_points": 0,
+    "off_line_grid_points": 1,
+    "candidate_grid_points": 1,
+    "unresolved_grid_points": 0,
+    "rtl_verified_grid_points": 0,
+    "evaluated_tiles": 1,
+    "candidate_tiles": 1,
+    "unresolved_tiles": 0
+  },
+  "tiles": [
+    {
+      "tile": "R",
+      "bounds_raw": {
+        "sigma_lo": 32769,
+        "sigma_hi": 32769,
+        "t_lo": 926333,
+        "t_hi": 926333
+      },
+      "grid_points": 1,
+      "analytic_projections_dyadic": {
+        "real": [
+          [
+            "281259756448797833730732806349563874679",
+            -144
+          ],
+          [
+            "70314939112199458432683201587390972825",
+            -142
+          ]
+        ],
+        "imag": [
+          [
+            "-100053352630706358553620722866383967477",
+            -145
+          ],
+          [
+            "-25013338157676589638405180716595982973",
+            -143
+          ]
+        ]
+      },
+      "candidate": {
+        "component": "real",
+        "negative": false,
+        "rtl_lo_word": "87'h0ffff09eb27e78e4adf9d6",
+        "rtl_hi_word": "87'h0ffff1843f6964be90fade",
+        "error_word": "87'h0fffeed398a8a130e7f7cd",
+        "rtl_magnitude_dyadic": [
+          [
+            "5717670730772446443",
+            -79
+          ],
+          [
+            "4764725608977038703",
+            -78
+          ]
+        ],
+        "error_dyadic": [
+          "15247121948726523853",
+          -82
+        ]
+      },
+      "unresolved_reason": null
+    }
+  ]
+}
