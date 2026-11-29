@@ -172,6 +172,101 @@ from the export or a checker has nothing to check. The checkers confirm
 that the exported proofs type-check. They accept any axiom, so the axiom
 check is the one in the build.
 
+**Hardy Z (Lean with Mathlib).** `lean_hardy/HardyZ.lean` is a separate
+package on Mathlib v4.36.0. Mathlib defines Hardy's
+`Z(t) = Λ(1/2 + it) / |Γℝ(1/2 + it)|` and proves it real, continuous, with
+`|Z(t)| = |ζ(1/2 + it)|`. The file adds two theorems:
+
+- `Zeta.exists_zeta_zero_of_hardyZ_sign_change`: if `Z(t₁)` and `Z(t₂)`
+  have opposite signs, `ζ(1/2 + it) = 0` for some `t` strictly between.
+- `Zeta.exists_zeta_zero_of_points_opposite`: the same conclusion from the
+  test `ap_opposite_across_t` asserts, `Re(ζ(s₁) · conj ζ(s₂)) < 0` on the
+  critical line, given `Re(Γℝ(s₁) · conj Γℝ(s₂)) > 0`.
+
+Both depend only on `propext`, `Classical.choice`, and `Quot.sound`. They
+are about the true ζ. Two links to the hardware are not proved: that the
+`Γℝ` hypothesis holds for the two grid points, and that the evaluator's
+output points the same way as the true value. `lake build` in that directory
+downloads Mathlib and its prebuilt cache, about 7 GB.
+
+**Dataflow, end to end over every input.** `dataflow_proof` and
+`dataflow_small` (kind `dataflow`, `dataflow/em_dataflow.sv`) check
+`euler_maclaurin_top` against `host/zetafpga/golden/zeta_em.py` with
+`npow_s_kernel`, `mpf_mul` and `mpf_add` black-boxed: their results and flags
+are free, under the completion contract of the `ctrl` job. A bound checker
+steps through the model's sequence of unit calls on its own: at every launch
+it asserts the RTL starts the unit the model calls next with the model's
+operands, at every completion it takes the unit's result as the model's
+value, and at the output it asserts the model's `z_re`, `z_im`, `ovf` and
+`unf`. Each npow call is tied to the ln(n) beat it consumed, each tail term to
+its Bernoulli beat. Because every unit result is free, this holds for any
+units: with each unit proved equal to its own model (`exp_mpf`, `limb_mul`,
+and the units still to do), it says the top level computes exactly
+`zeta_em.py` for every request, every sigma and t and every N and M, without
+simulating any of them. `dataflow_small` bounds N and M to 2.
+
+**Abstracted multipliers.** Two jobs check arithmetic units with no
+multiplier left in the formal model, so their proofs do not depend on the
+engines handling wide products.
+
+- `limb_mul_z64`, `_z128`, `_z192` (kind `limb_mul`, `ZETA_LIMBS` 1 to 3):
+  `limb_mul` with its `mul_tile` instances black-boxed. `ap_tile_operands`:
+  tile (i, j) gets limb i of a and limb j of b. `ap_product_is_sum`: the
+  output is the sum of the shifted tile outputs, modulo 2^(2 WIDTH), whatever
+  the tiles return. `ap_valid_latency`: `out_valid` follows `in_valid` by the
+  pipeline length. `lean_hardy/LimbMul.lean` proves the arithmetic that
+  remains for every limb width and count: a number is the sum of its limbs,
+  the product is the sum of the shifted limb products, and that sum fits in
+  2 WIDTH bits. The generic tile is `a * b` by construction; an FPGA tile
+  needs its own proof.
+- `exp_mpf_w64`, `_w128` (kind `exp_mpf`, `ZETA_EXP_W`): `exp_mpf` with its
+  three products cut (`stopat` on `p_mulk`, `p_kln2`, `p_horner`). A bound
+  checker records each multiply's operands and product and, at the result,
+  replays the algorithm of `host/zetafpga/golden/expln.py` with the same
+  products. It asserts that the RTL multiplied the algorithm's operands at
+  every step (`ap_exp_mulk_operand`, `ap_exp_kln2_operand`,
+  `ap_exp_horner_operands`), ran `TERMS - 1` Horner steps, and returned the
+  algorithm's word and flags (`ap_exp_result`). Because the products are
+  shared and otherwise free, this holds for any multiplier. The reference
+  keeps the RTL's truncations of k (24 bits), r and acc (`XW` bits) and the
+  normalized candidate (`WIDTH + 2` bits); that these lose nothing for real
+  products is not proved here.
+
+Checked with open tools on this machine (`oss/limb_mul.sby`,
+`oss/exp_mpf.sby`): `limb_mul` proved at Z64 (about 1 s) and Z128 (446 s),
+with two mutants (wrong shift, miswired operand) failing at once.
+`exp_mpf` at Z64 reached all three covers (a computed result at step 27),
+found no failure in a bounded run past the first complete request (step 30),
+and four mutants (Horner constant index, k rounding, normalization shift,
+one Horner step short) each failed on the matching property. With real
+multipliers in Verilator, 3,000 random requests per width passed every
+check. No JasperGold run yet; `-bbox_m mul_tile` and `stopat` are the
+intended Jasper commands and their exact spelling is unverified.
+
+**Z(t) at Gram points.** A Gram case (`gram_<n>`) runs the RTL Z(t) path,
+`rs_z_unit` with `rs_power_sum`, at two consecutive Gram points `g_n` and
+`g_n+1` (Q32.32 heights), then stops. About 3,750 cycles per height.
+
+- `ap_gram_sign_change`: Z at the two heights is finite, nonzero and of
+  opposite sign. On the true Z this proves a zero of zeta on the critical
+  line between them (`Zeta.exists_zeta_zero_of_hardyZ_sign_change` and
+  `Zeta.exists_zeta_zero_of_gram_signs` in `lean_hardy/HardyZ.lean`); no
+  hypothesis on the gamma factor is needed, because the unit computes Z.
+- `ap_gram_matches_golden` compares both results with the bit-true model.
+- `ap_gram_rom_covers` checks that the RS table holds the N terms asked for.
+
+`gen_jobs.py --gram-intervals N --gram-from n` writes the cases and their
+RS tables (default: three intervals from `g_1`; `g_0` is below the unit's
+`t_min = 18`). The model expects a sign change in each of the first 120
+intervals, as Gram's law predicts. `rs_z_unit` and `theta_turns` did not reset
+their launch strobes (seven and three of them); from random start values the
+first result was wrong in Verilator. Both now reset them, and Gram cases
+start from a free state like the other cases; ten random start states then
+gave the golden results, and the upstream cocotb tests of both units and of
+`zeta_engine` passed. What this does not show: that the
+computed sign is the true sign (no error bound), or that no zero was missed
+(Turing's method).
+
 **End to end.** The harness checks request/result association, ROM bounds,
 arithmetic flags, and output normalization. The legacy cases also check
 `ap_small_implies_near_half`, and a fixed point can check the packed golden

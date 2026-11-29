@@ -1,0 +1,36 @@
+# limb_mul with free tile outputs (formal/em_compositional/arith/limb_mul_check.sv).
+# From the repository root, OSS CAD Suite on PATH:
+#   sby -f --prefix sim_build/zeta_oss/limb_mul formal/em_compositional/oss/limb_mul.sby
+# Tasks z64, z128, z192 are LIMBS = 1, 2, 3 (4, 16 and 36 tiles); z192 has the
+# odd-length reduction level that once dropped a term.
+[tasks]
+z64
+z128
+z192
+cover
+
+[options]
+~cover: mode prove
+cover: mode cover
+# k-induction needs a depth above the pipeline length LATENCY.
+z64: depth 6
+z128: depth 8
+z192: depth 10
+cover: depth 8
+
+[engines]
+~cover: smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+z64: read_slang -DZETA_LIMBS=1 --top limb_mul_check_top -D OSS_TOP=limb_mul_check_top limb_mul.sv mul_tile_free.sv limb_mul_check.sv oss_reset.sv
+z128: read_slang -DZETA_LIMBS=2 --top limb_mul_check_top -D OSS_TOP=limb_mul_check_top limb_mul.sv mul_tile_free.sv limb_mul_check.sv oss_reset.sv
+z192: read_slang -DZETA_LIMBS=3 --top limb_mul_check_top -D OSS_TOP=limb_mul_check_top limb_mul.sv mul_tile_free.sv limb_mul_check.sv oss_reset.sv
+cover: read_slang -DZETA_LIMBS=1 --top limb_mul_check_top -D OSS_TOP=limb_mul_check_top limb_mul.sv mul_tile_free.sv limb_mul_check.sv oss_reset.sv
+prep -top limb_mul_check_top
+
+[files]
+limb_mul.sv rtl/common/mp/limb_mul.sv
+mul_tile_free.sv formal/em_compositional/oss/mul_tile_free.sv
+limb_mul_check.sv formal/em_compositional/arith/limb_mul_check.sv
+oss_reset.sv formal/em_compositional/oss/oss_reset.sv

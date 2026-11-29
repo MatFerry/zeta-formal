@@ -262,6 +262,13 @@ module rs_z_unit #(
       state      <= IDLE;
       out_valid  <= 1'b0;
       prep_valid <= 1'b0;
+      rc_go      <= 1'b0;
+      th_go      <= 1'b0;
+      ce_go      <= 1'b0;
+      exp2_go    <= 1'b0;
+      mul_go     <= 1'b0;
+      add_go     <= 1'b0;
+      add2_go    <= 1'b0;
     end else begin
       out_valid  <= 1'b0;
       prep_valid <= 1'b0;

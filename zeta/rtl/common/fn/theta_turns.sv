@@ -180,6 +180,9 @@ module theta_turns #(
     if (!rst_n) begin
       state     <= IDLE;
       out_valid <= 1'b0;
+      log_go    <= 1'b0;
+      mul_go    <= 1'b0;
+      add_go    <= 1'b0;
     end else begin
       out_valid <= 1'b0;
       log_go    <= 1'b0;

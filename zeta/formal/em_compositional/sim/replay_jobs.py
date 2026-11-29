@@ -42,8 +42,13 @@ def replay(env: dict[str, str], expected: dict[str, str], seed: str | None) -> l
         command, env={**os.environ, **settings}, capture_output=True, text=True, check=False
     )
     problems = []
-    if run.returncode != 0:
-        problems.append(f"run_point.sh exited {run.returncode}: {run.stderr.strip()[-400:]}")
+    expected_cex = {prop for prop, outcome in expected.items() if outcome == "cex"}
+    expected_exit = 3 if expected_cex else 0
+    if run.returncode != expected_exit:
+        problems.append(
+            f"run_point.sh exited {run.returncode}, expected {expected_exit}. "
+            f"{run.stderr.strip()[-400:]}"
+        )
     golden = (hex_value(env["ZETA_EXPECT_RE"]), hex_value(env["ZETA_EXPECT_IM"]))
     results = [(int(re_, 16), int(im, 16)) for re_, im in RESULT.findall(run.stdout)]
     if len(results) != 2:
@@ -52,9 +57,8 @@ def replay(env: dict[str, str], expected: dict[str, str], seed: str | None) -> l
         if result != golden:
             problems.append(f"result {index} is {result[0]:022x} {result[1]:022x}, not the golden")
     fired = set(FAILED.findall(run.stdout))
-    may_fire = {prop for prop, outcome in expected.items() if outcome == "cex"}
-    if fired != may_fire:
-        problems.append(f"assertions fired {sorted(fired)}, expected {sorted(may_fire)}")
+    if fired != expected_cex:
+        problems.append(f"assertions fired {sorted(fired)}, expected {sorted(expected_cex)}")
     return problems
 
 

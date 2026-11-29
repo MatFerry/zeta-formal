@@ -432,21 +432,21 @@ module zeta_em_e2e #(
         out_valid |-> z_re == EXPECT_RE && z_im == EXPECT_IM);
   end
 
+  function automatic logic finite_normal_mpf(input logic [MPW-1:0] word);
+    return !word[SPECIAL_BIT] && !word[ZERO_BIT] && word[WIDTH-1];
+  endfunction
+
+  // For normalized nonzero words, bias the signed exponent for unsigned
+  // lexicographic order, then compare mantissas at the same exponent.
+  function automatic logic [WIDTH+EXPW-1:0] magnitude_key(input logic [MPW-1:0] word);
+    return {~word[WIDTH+EXPW-1], word[WIDTH+EXPW-2:0]};
+  endfunction
+
   if (CERTIFY_OFFLINE) begin : offline_certificate
     // The upper height bounds N throughout the tile. Allow extra cycles
     // over the controller's fixed overhead and 55 cycles per sum term.
     localparam int CYCLE_LIMIT = 7000 + 60 * int'(host_n(T_HI));
     localparam int AGE_W = $clog2(CYCLE_LIMIT + 1);
-
-    function automatic logic finite_normal_mpf(input logic [MPW-1:0] word);
-      return !word[SPECIAL_BIT] && !word[ZERO_BIT] && word[WIDTH-1];
-    endfunction
-
-    // For normalized nonzero words, bias the signed exponent for unsigned
-    // lexicographic order, then compare mantissas at the same exponent.
-    function automatic logic [WIDTH+EXPW-1:0] magnitude_key(input logic [MPW-1:0] word);
-      return {~word[WIDTH+EXPW-1], word[WIDTH+EXPW-2:0]};
-    endfunction
 
     if (BOX_MODE || HAS_EXPECT || HAS_BOX_EXPECT || ENTRY_ROWS != N_MAX + 1) begin : incompatible_modes
       $error("ZETA_CERTIFY_OFFLINE requires the full entry table and no sign box or golden words");

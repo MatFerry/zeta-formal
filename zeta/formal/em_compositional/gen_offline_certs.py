@@ -113,19 +113,20 @@ class Rectangle:
         if not isinstance(value, dict):
             raise ValueError("expected a rectangle of raw Q16.16 bounds")
         bounds = {
-            key: integer(value.get(key), key)
-            for key in ("sigma_lo", "sigma_hi", "t_lo", "t_hi")
+            key: integer(value.get(key), key) for key in ("sigma_lo", "sigma_hi", "t_lo", "t_hi")
         }
         return cls(**bounds)
 
     def off_line_roots(self) -> Iterator[tuple[str, Rectangle]]:
         if self.sigma_lo < SIGMA_HALF:
-            yield "L", Rectangle(
-                self.sigma_lo, min(self.sigma_hi, SIGMA_HALF - 1), self.t_lo, self.t_hi
+            yield (
+                "L",
+                Rectangle(self.sigma_lo, min(self.sigma_hi, SIGMA_HALF - 1), self.t_lo, self.t_hi),
             )
-        if SIGMA_HALF < self.sigma_hi:
-            yield "R", Rectangle(
-                max(self.sigma_lo, SIGMA_HALF + 1), self.sigma_hi, self.t_lo, self.t_hi
+        if self.sigma_hi > SIGMA_HALF:
+            yield (
+                "R",
+                Rectangle(max(self.sigma_lo, SIGMA_HALF + 1), self.sigma_hi, self.t_lo, self.t_hi),
             )
 
     def split(self) -> tuple[Rectangle, Rectangle]:
@@ -341,7 +342,9 @@ class Tile:
             "bounds_raw": self.rectangle.raw(),
             "grid_points": self.rectangle.count,
             "analytic_projections_dyadic": (
-                None if self.projections is None else {
+                None
+                if self.projections is None
+                else {
                     name: interval_archive(interval)
                     for name, interval in zip(COMPONENTS, self.projections, strict=True)
                 }
@@ -473,9 +476,7 @@ def manifest(tiles: list[Tile]) -> tuple[str, str]:
     return "".join(jobs), "".join(expected)
 
 
-def check_bundle(
-    directory: Path, *, reevaluate: bool
-) -> tuple[dict[str, int], dict[str, int]]:
+def check_bundle(directory: Path, *, reevaluate: bool) -> tuple[dict[str, int], dict[str, int]]:
     payload: object = json.loads((directory / "certificates.json").read_text(encoding="ascii"))
     if not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("unsupported certificates.json schema")
