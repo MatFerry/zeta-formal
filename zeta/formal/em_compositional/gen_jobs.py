@@ -211,6 +211,19 @@ def fixed_jobs(eps_exp: int = -16) -> list[Job]:
         "ap_df_add_operands",
         "ap_df_bern_beat",
         "ap_df_result",
+        # Lockstep invariants (see em_dataflow.sv); ap_df_lockstep is their
+        # conjunction with the six properties above, inductive on its own.
+        "h_df_state",
+        "h_df_pc",
+        "h_df_units",
+        "h_df_request",
+        "h_df_power_sum",
+        "h_df_entries",
+        "h_df_middle",
+        "h_df_cmul",
+        "h_df_tail",
+        "h_df_operands",
+        "ap_df_lockstep",
     )
     for name, bounds in (
         ("dataflow_proof", {}),

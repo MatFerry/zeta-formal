@@ -291,6 +291,36 @@ and the units still to do), it says the top level computes exactly
 `zeta_em.py` for every request, every sigma and t and every N and M, without
 simulating any of them. `dataflow_small` bounds N and M to 2.
 
+Without help, the dataflow properties only ever reach a bound. N and M are
+unbounded, so no depth is complete. A first JasperGold run reached
+41,526 cycles on `ap_df_bern_beat`, 21,022 on `ap_df_launch_kind` and
+383–937 on the operand and result checks; the open-source BMC reached 51.
+The lockstep invariants `h_df_*` close the proof by induction instead:
+- `h_df_pc`: the model step is a function of the controller state (and of
+  `ret_ad`, `ret_cm`);
+- `h_df_units`: each unit is busy exactly in its wait states;
+- `h_df_request`, `h_df_power_sum`, `h_df_entries`, `h_df_middle`,
+  `h_df_cmul`, `h_df_tail`: every RTL register the controller will feed to
+  a unit equals the model value the checker holds for it;
+- `h_df_operands`: while a unit works, its operands are the model's.
+
+`ap_df_lockstep` is the conjunction of all of them with the six `ap_df_*`
+properties. It is a single assertion that is inductive on its own, so watch
+it first in JasperGold: once it is proven, every `ap_df_*` holds, whether or
+not the engines reuse it for the individual properties. In SymbiYosys,
+`oss/dataflow.sby` task `kind` proves everything for unbounded N and M by
+3-step induction in about 6 s. Three planted controller bugs (a wrong
+Pochhammer operand, the wrong half added to `acc_i`, an early power-sum
+exit) each make it fail. The invariants also hold in Verilator along the
+full-RTL replay of the first-zero neighbour (N = 42, M = 50), from zeroed
+and from random power-up state.
+
+The proof needs one input precondition that the first version lacked:
+`a_df_n_legal` excludes N = 2^24 − 1. `zeta_em.py` requires
+0 < N + 1 < 2^24, and the RTL computes N + 1 in 24 bits, so that request
+would wrap to 0. It is outside the model and outside the host's range
+(N ≤ 9118).
+
 **Abstracted multipliers.** Two jobs check arithmetic units with no
 multiplier left in the formal model, so their proofs do not depend on the
 engines handling wide products.
@@ -575,6 +605,64 @@ ratio is reported when both profiles discharge the same manifest. A
 bounded result, timeout, missing result, or unresolved rectangle leaves the
 corresponding domain open. Check `cp_offline_result` for reachability along
 with the completion, association, enclosure, and strict exclusion assertions.
+
+## Starting from a simulated state
+
+A point run from reset needs about 8,900 cycles before its result, and the
+result-dependent properties stay bounded far short of that (the first-zero
+neighbour reached about 2,300 cycles on the value assertions and 190 on
+`cp_result`). Verilator runs the same point to its result in seconds, so the
+deep part can come from simulation and JasperGold starts close to the end.
+
+1. Simulate the point with a VCD (here the first-zero neighbour of
+   `run_first_zero_neighbor.tcl`):
+
+   ```sh
+   ZETA_CERTIFY_OFFLINE=1 ZETA_CERT_COMPONENT=0 ZETA_CERT_NEGATIVE=0 \
+   ZETA_CERT_RTL_LO="87'h0ffff09eb27e78e4adf9d6" ZETA_CERT_RTL_HI="87'h0ffff1843f6964be90fade" \
+   ZETA_CERT_ERROR="87'h0fffeed398a8a130e7f7cd" ZETA_SIM_VCD=/tmp/fzn.vcd \
+       formal/em_compositional/sim/run_point.sh 8001 e227d
+   ```
+
+   Expected: one `RESULT` at cycle 8908 with
+   `z_re=0ffff0d398a8a130e78ca8 z_im=1fffee968b264a73f3f151`, and no assertion
+   firing. The VCD scope `tb_point.dut` is the JasperGold top `zeta_em_e2e`;
+   `tb_point.dut.dut.u_ctrl_checker` is a simulation-only bound checker.
+
+2. Either load that VCD as the initial state with your JasperGold release's
+   own command, or pin the state with assumptions, which needs nothing
+   release-specific:
+
+   ```sh
+   python3 formal/em_compositional/sim/trace_snapshot.py /tmp/fzn.vcd --before-result 200 \
+       --out formal/em_compositional/e2e/snapshots/first_zero_neighbor_d200.sv
+   ```
+
+   The wrapper `zeta_em_e2e_snapshot` ties off the design reset, pins the
+   280 state signals listed in `e2e/state_regs.txt` in the first cycle, and
+   adds `ap_snapshot_matches_sim` (the result equals the simulated words) and
+   `cp_snapshot_result`. Snapshots 20, 200 and 2000 cycles before the result
+   of the first-zero neighbour are committed under `e2e/snapshots/`.
+
+3. Run it: `source run_first_zero_neighbor_snapshot.tcl` from `zeta/`
+   (`ZETA_SNAPSHOT_DEPTH` 20, 200 or 2000), or set `ZETA_SNAPSHOT=<file>` for
+   any `ZETA_KIND=e2e` job. JasperGold's reset then arms only the pinning flag;
+   the design registers must stay free after it (do not combine with
+   `ZETA_RESET_ZERO=1`; `get_reset_info -x_value` should list them).
+
+What this establishes: the last D cycles of one simulated run, checked by
+JasperGold, with the certificate assertions evaluated on the RTL result. The
+first 8,900 − D cycles are simulation evidence. `ap_snapshot_matches_sim`
+failing means the pinned state is incomplete or the tools disagree; removing
+one pinned register (`acc_r`) makes it fail in SymbiYosys.
+
+Rerun `sim/state_regs.py` (yosys with the slang plugin) after an RTL change:
+`trace_snapshot.py` refuses a VCD that lacks a listed signal. Checked locally
+with SymbiYosys from the 20-cycle snapshot: both covers at step 21 and every
+assertion through step 25, in under 30 s each. yosys-slang cannot read a
+memory element through a hierarchical reference, so that check packed the
+`mul_tile` and `mpf_mul` pipeline arrays in a scratch copy; JasperGold reads
+them as written.
 
 ## Open-source pre-check
 

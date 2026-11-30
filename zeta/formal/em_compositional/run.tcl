@@ -354,6 +354,24 @@ switch -- $kind {
     }
 }
 
+# ZETA_SNAPSHOT=<file> (kind e2e): start from a simulated state instead of
+# reset. The file is a zeta_em_e2e_snapshot wrapper written by
+# sim/trace_snapshot.py; it ties off the design reset, and snap_rst_n only
+# arms the one-cycle flag under which every register is pinned.
+set snapshot [zeta_env ZETA_SNAPSHOT ""]
+if {$snapshot ne ""} {
+    if {$kind ne "e2e"} {
+        error "ZETA_SNAPSHOT applies to ZETA_KIND=e2e only"
+    }
+    set snapshot [file normalize $snapshot]
+    if {![file isfile $snapshot]} {
+        error "Snapshot file does not exist: $snapshot"
+    }
+    lappend extra_sources $snapshot
+    set top zeta_em_e2e_snapshot
+    set reset_command {reset -expression {!snap_rst_n}}
+}
+
 set max_trace_length [zeta_env ZETA_MAX_TRACE_LENGTH ""]
 set engine_mode [zeta_env ZETA_ENGINE_MODE ""]
 set prove_time_limit [zeta_env ZETA_PROVE_TIME_LIMIT ""]

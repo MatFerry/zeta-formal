@@ -18,8 +18,12 @@
 # jobs.tsv) enable ap_box_matches_golden in that mode.
 # ZETA_EXPECT_RE and ZETA_EXPECT_IM (both or neither, 87'h<hex> as in jobs.tsv)
 # enable ap_matches_golden. Without them the packed result is only printed.
+# ZETA_CERTIFY_OFFLINE=1 with ZETA_CERT_COMPONENT, ZETA_CERT_NEGATIVE and
+# ZETA_CERT_RTL_LO/RTL_HI/ERROR (as in run_first_zero_neighbor.tcl) replays the
+# off-line certificate case: one request and the ap_offline_* assertions.
+# ZETA_SIM_VCD=<absolute path> dumps every signal to that VCD (trace_snapshot.py).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,19p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,25p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -93,6 +97,48 @@ if [[ -n ${ZETA_SIGN_BOX:-} ]]; then
     fi
 fi
 
+cert=()
+cert_tag=
+if [[ ${ZETA_CERTIFY_OFFLINE:-0} == 1 ]]; then
+    if [[ -n ${ZETA_SIGN_BOX:-} || ${#expect[@]} != 0 ]]; then
+        printf 'ZETA_CERTIFY_OFFLINE excludes ZETA_SIGN_BOX and ZETA_EXPECT_RE/IM\n' >&2
+        exit 2
+    fi
+    word_re="^87'h[0-9a-fA-F]{1,22}$"
+    for name in ZETA_CERT_RTL_LO ZETA_CERT_RTL_HI ZETA_CERT_ERROR; do
+        if [[ ! ${!name:-} =~ $word_re ]]; then
+            printf "Set %s to an 87'h<hex> literal\n" "$name" >&2
+            exit 2
+        fi
+    done
+    for name in ZETA_CERT_COMPONENT ZETA_CERT_NEGATIVE; do
+        if [[ ! ${!name:-} =~ ^[01]$ ]]; then
+            printf 'Set %s to 0 or 1\n' "$name" >&2
+            exit 2
+        fi
+    done
+    cert=(-DZETA_CERTIFY_OFFLINE=1 "-DZETA_CERT_COMPONENT=$ZETA_CERT_COMPONENT"
+          "-DZETA_CERT_NEGATIVE=$ZETA_CERT_NEGATIVE" "-DZETA_CERT_RTL_LO=$ZETA_CERT_RTL_LO"
+          "-DZETA_CERT_RTL_HI=$ZETA_CERT_RTL_HI" "-DZETA_CERT_ERROR=$ZETA_CERT_ERROR")
+    cert_tag=_cert_$(printf "%s" "${cert[*]}" | cksum | cut -d" " -f1)
+elif [[ ${ZETA_CERTIFY_OFFLINE:-0} != 0 ]]; then
+    printf 'ZETA_CERTIFY_OFFLINE must be 0 or 1\n' >&2
+    exit 2
+fi
+
+trace=()
+trace_tag=
+if [[ -n ${ZETA_SIM_VCD:-} ]]; then
+    if [[ ${ZETA_SIM_VCD} != /* || ${ZETA_SIM_VCD} == *[[:space:]\"]* ]]; then
+        printf 'ZETA_SIM_VCD must be an absolute path without spaces or quotes\n' >&2
+        exit 2
+    fi
+    # Default limits drop signals wider than 256 bits and arrays over 32 entries.
+    trace=(--trace --trace-underscore --trace-max-width 4096 --trace-max-array 1024
+           "-DZETA_SIM_VCD=\"$ZETA_SIM_VCD\"")
+    trace_tag=_vcd_$(printf "%s" "$ZETA_SIM_VCD" | cksum | cut -d" " -f1)
+fi
+
 for rom in entries_released inv_np2 bern; do
     if [[ ! -r sim_build/zeta_formal/$rom.mem ]]; then
         printf 'Missing %s. Run python3 formal/euler_maclaurin/gen_tables.py first.\n' "sim_build/zeta_formal/$rom.mem" >&2
@@ -105,12 +151,12 @@ build_root=${ZETA_SIM_BUILD:-$repo/sim_build/zeta_compositional}
 if [[ $build_root == *[[:space:]]* ]]; then build_root=${TMPDIR:-/tmp}/zeta_compositional_sim; fi
 if [[ $build_root == *[[:space:]]* ]]; then build_root=/tmp/zeta_compositional_sim; fi
 mkdir -p -- "$build_root"
-build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}
+build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${trace_tag}
 
 verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTITOP -O2 -j "${ZETA_SIM_JOBS:-4}" \
     "-DZETA_SIGMA_LO=32'h$sigma" "-DZETA_SIGMA_HI=32'h$sigma_hi" \
     "-DZETA_T_LO=32'h$t" "-DZETA_T_HI=32'h$t_hi" \
-    ${box[@]+"${box[@]}"} \
+    ${box[@]+"${box[@]}"} ${cert[@]+"${cert[@]}"} ${trace[@]+"${trace[@]}"} \
     "-DZETA_EPS_EXP=$eps_exp" "-DZETA_EPS_FROM_RE_ONEHALF_EXP=$sigma_eps_exp" \
     ${expect[@]+"${expect[@]}"} \
     --top tb_point --Mdir "$build" -o sim \

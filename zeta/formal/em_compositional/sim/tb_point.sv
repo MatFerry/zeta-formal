@@ -6,8 +6,13 @@
 `ifndef ZETA_SIGN_BOX
   `define ZETA_SIGN_BOX 0
 `endif
+`ifndef ZETA_CERTIFY_OFFLINE
+  `define ZETA_CERTIFY_OFFLINE 0
+`endif
+// ZETA_SIM_VCD="<path>" dumps every signal of the run to that VCD file (see
+// trace_snapshot.py). The off-line certificate mode accepts one request only.
 module tb_point;
-  localparam int unsigned RESULTS = `ZETA_SIGN_BOX ? 6 : 2;
+  localparam int unsigned RESULTS = `ZETA_SIGN_BOX ? 6 : `ZETA_CERTIFY_OFFLINE ? 1 : 2;
   // Six requests at N_MAX = 9118 need up to 6 * (7000 + 60 * N_MAX) cycles
   // with margin over the DUT latency. Leave room to sample the final box checks.
   localparam int unsigned MAX_CYCLES = `ZETA_SIGN_BOX ? 3_400_000 : 2_000_000;
@@ -18,6 +23,13 @@ module tb_point;
   zeta_em_e2e dut (.*);
 
   always #5 clk = ~clk;
+`ifdef ZETA_SIM_VCD
+  initial begin
+    $dumpfile(`ZETA_SIM_VCD);
+    $dumpvars(0, tb_point);
+  end
+`endif
+
   initial begin
     repeat (5) @(posedge clk);
     // Release reset before the falling edge that drives the first request.
@@ -40,10 +52,10 @@ module tb_point;
       $fatal(1, "Only %0d of %0d results after %0d cycles (N=%0d, state=%0d)",
              results, RESULTS, MAX_CYCLES, dut.n_latched, dut.dut.state);
     if (dut.out_valid) begin
-      $display("RESULT %0d latency=%0d N=%0d z_re=%h z_im=%h below_eps=%b sigma_steps_from_half=%0d ovf=%b unf=%b entry_beats=%0d bern_beats=%0d",
+      $display("RESULT %0d latency=%0d N=%0d z_re=%h z_im=%h below_eps=%b sigma_steps_from_half=%0d ovf=%b unf=%b entry_beats=%0d bern_beats=%0d cycle=%0d",
                results, cycle - last, dut.n_latched, dut.z_re, dut.z_im, dut.below_eps,
                dut.sigma_delta_raw, dut.ovf, dut.unf,
-               dut.dut.u_ctrl_checker.entry_cnt, dut.dut.u_ctrl_checker.bern_cnt);
+               dut.dut.u_ctrl_checker.entry_cnt, dut.dut.u_ctrl_checker.bern_cnt, cycle);
       last <= cycle;
       results <= results + 1;
       if (results == RESULTS - 1) done_at <= cycle;
