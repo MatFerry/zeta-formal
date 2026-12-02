@@ -1,0 +1,424 @@
+==============================================================
+DETAILED RESULTS
+==============================================================
+
+---[ <embedded> ]--------------------------------------------------------------
+[1]
+    Name       : run_assume_theorem.e2e.a_legal_q16
+    Expression : e2e.a_legal_q16
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 238
+
+    Status     : temporary
+[2]
+    Name       : run_assume_theorem.e2e.a_legal_q16:precondition1
+    Expression : e2e.a_legal_q16_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 238
+
+    Result     : covered
+    Bound      : 1
+    Time       : 13.940 s
+    Engine     : Bm
+
+
+[3]
+    Name       : run_assume_theorem.e2e.a_input_box
+    Expression : e2e.a_input_box
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 241
+
+    Status     : temporary
+[4]
+    Name       : run_assume_theorem.e2e.a_input_box:precondition1
+    Expression : e2e.a_input_box_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 241
+
+    Result     : covered
+    Bound      : 1
+    Time       : 13.940 s
+    Engine     : Bm
+
+
+[5]
+    Name       : run_assume_theorem.e2e.ap_result_has_request
+    Expression : e2e.ap_result_has_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 409
+
+    Result     : undetermined
+    Bound      : 2553 - 
+    Time       : 1820.383 s
+    Engine     : Tri
+
+
+[6]
+    Name       : run_assume_theorem.e2e.ap_result_has_request:precondition1
+    Expression : e2e.ap_result_has_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 409
+
+    Result     : undetermined
+    Bound      : 2258 - 
+    Time       : 7857.294 s
+    Engine     : AMcustom16
+
+
+[7]
+    Name       : run_assume_theorem.e2e.ap_rom_covers_request
+    Expression : e2e.ap_rom_covers_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 418
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[8]
+    Name       : run_assume_theorem.e2e.ap_rom_covers_request:precondition1
+    Expression : e2e.ap_rom_covers_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 418
+
+    Result     : covered
+    Bound      : 1
+    Time       : 13.940 s
+    Engine     : Bm
+
+
+[9]
+    Name       : run_assume_theorem.e2e.ap_flags_clear
+    Expression : e2e.ap_flags_clear
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 422
+
+    Result     : undetermined
+    Bound      : 2347 - 
+    Time       : 14613.884 s
+    Engine     : AMcustom16
+
+
+[10]
+    Name       : run_assume_theorem.e2e.ap_flags_clear:precondition1
+    Expression : e2e.ap_flags_clear_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 422
+
+    Result     : undetermined
+    Bound      : 2258 - 
+    Time       : 7857.294 s
+    Engine     : AMcustom16
+
+
+[11]
+    Name       : run_assume_theorem.e2e.ap_result_normalized
+    Expression : e2e.ap_result_normalized
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
+
+    Result     : undetermined
+    Bound      : 2462 - 
+    Time       : 1753.234 s
+    Engine     : Tri
+
+
+[12]
+    Name       : run_assume_theorem.e2e.ap_result_normalized:precondition1
+    Expression : e2e.ap_result_normalized_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
+
+    Result     : undetermined
+    Bound      : 2258 - 
+    Time       : 7857.294 s
+    Engine     : AMcustom16
+
+
+[13]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_request_legal
+    Expression : e2e.offline_certificate.ap_offline_request_legal
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 491
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[14]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_request_legal:precondition1
+    Expression : e2e.offline_certificate.ap_offline_request_legal_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 491
+
+    Result     : covered
+    Bound      : 1
+    Time       : 13.940 s
+    Engine     : Bm
+
+
+[15]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_single_result
+    Expression : e2e.offline_certificate.ap_offline_single_result
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 495
+
+    Result     : undetermined
+    Bound      : 2319 - 
+    Time       : 154.720 s
+    Engine     : Tri
+
+
+[16]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_single_result:precondition1
+    Expression : e2e.offline_certificate.ap_offline_single_result_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 495
+
+    Result     : undetermined
+    Bound      : 2258 - 
+    Time       : 7857.294 s
+    Engine     : AMcustom16
+
+
+[17]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_completes
+    Expression : e2e.offline_certificate.ap_offline_completes
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 498
+
+    Result     : undetermined
+    Bound      : 9521 - 
+    Time       : 417.254 s
+    Engine     : K
+
+
+[18]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_completes:precondition1
+    Expression : e2e.offline_certificate.ap_offline_completes_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 498
+
+    Result     : covered
+    Bound      : 1
+    Time       : 1.596 s
+    Engine     : Bm
+
+
+[19]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_rtl_enclosure
+    Expression : e2e.offline_certificate.ap_offline_rtl_enclosure
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 500
+
+    Result     : undetermined
+    Bound      : 2319 - 
+    Time       : 154.401 s
+    Engine     : Tri
+
+
+[20]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_rtl_enclosure:precondition1
+    Expression : e2e.offline_certificate.ap_offline_rtl_enclosure_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 500
+
+    Result     : undetermined
+    Bound      : 2258 - 
+    Time       : 7857.294 s
+    Engine     : AMcustom16
+
+
+[21]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_excludes_zero
+    Expression : e2e.offline_certificate.ap_offline_excludes_zero
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 505
+
+    Result     : undetermined
+    Bound      : 2181 - 
+    Time       : 32241.590 s
+    Engine     : AMcustom5
+
+
+[22]
+    Name       : run_assume_theorem.e2e.offline_certificate.ap_offline_excludes_zero:precondition1
+    Expression : e2e.offline_certificate.ap_offline_excludes_zero_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 505
+
+    Result     : undetermined
+    Bound      : 2258 - 
+    Time       : 7857.294 s
+    Engine     : AMcustom16
+
+
+[23]
+    Name       : run_assume_theorem.e2e.offline_certificate.cp_offline_result
+    Expression : e2e.offline_certificate.cp_offline_result
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 508
+
+    Result     : undetermined
+    Bound      : 2058 - 
+    Time       : 32169.664 s
+    Engine     : AMcustom4
+
+
+[24]
+    Name       : run_assume_theorem.e2e.cp_result
+    Expression : e2e.cp_result
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 603
+
+    Result     : undetermined
+    Bound      : 2258 - 
+    Time       : 7857.294 s
+    Engine     : AMcustom16
+
+
+[25]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_exp.u_mul_assume.a_mul_mulk
+    Expression : e2e.dut.u_npow.u_exp.u_mul_assume.a_mul_mulk
+    Type       : assume
+    Location   : run_assume_theorem.sv, 134
+
+    Status     : temporary
+[26]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_exp.u_mul_assume.a_mul_kln2
+    Expression : e2e.dut.u_npow.u_exp.u_mul_assume.a_mul_kln2
+    Type       : assume
+    Location   : run_assume_theorem.sv, 135
+
+    Status     : temporary
+[27]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_exp.u_mul_assume.a_mul_horner
+    Expression : e2e.dut.u_npow.u_exp.u_mul_assume.a_mul_horner
+    Type       : assume
+    Location   : run_assume_theorem.sv, 136
+
+    Status     : temporary
+[28]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_z
+    Expression : e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_z
+    Type       : assume
+    Location   : run_assume_theorem.sv, 170
+
+    Status     : temporary
+[29]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_zre
+    Expression : e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_zre
+    Type       : assume
+    Location   : run_assume_theorem.sv, 171
+
+    Status     : temporary
+[30]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_zim
+    Expression : e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_zim
+    Type       : assume
+    Location   : run_assume_theorem.sv, 172
+
+    Status     : temporary
+[31]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_tc_re
+    Expression : e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_tc_re
+    Type       : assume
+    Location   : run_assume_theorem.sv, 173
+
+    Status     : temporary
+[32]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_ts_im
+    Expression : e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_ts_im
+    Type       : assume
+    Location   : run_assume_theorem.sv, 174
+
+    Status     : temporary
+[33]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_tc_im
+    Expression : e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_tc_im
+    Type       : assume
+    Location   : run_assume_theorem.sv, 175
+
+    Status     : temporary
+[34]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_ts_re
+    Expression : e2e.dut.u_npow.u_cexp.u_mul_assume.a_mul_ts_re
+    Type       : assume
+    Location   : run_assume_theorem.sv, 176
+
+    Status     : temporary
+[35]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[0].a_tile_product
+    Expression : e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[0].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+[36]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[1].a_tile_product
+    Expression : e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[1].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+[37]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[2].a_tile_product
+    Expression : e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[2].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+[38]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[3].a_tile_product
+    Expression : e2e.dut.u_npow.u_mul.u_mul.u_tile_assume.gen_tile[3].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+[39]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_mul_assume.a_mul_slnn
+    Expression : e2e.dut.u_npow.u_mul_assume.a_mul_slnn
+    Type       : assume
+    Location   : run_assume_theorem.sv, 110
+
+    Status     : temporary
+[40]
+    Name       : run_assume_theorem.e2e.dut.u_npow.u_mul_assume.a_mul_phase
+    Expression : e2e.dut.u_npow.u_mul_assume.a_mul_phase
+    Type       : assume
+    Location   : run_assume_theorem.sv, 111
+
+    Status     : temporary
+[41]
+    Name       : run_assume_theorem.e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[0].a_tile_product
+    Expression : e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[0].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+[42]
+    Name       : run_assume_theorem.e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[1].a_tile_product
+    Expression : e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[1].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+[43]
+    Name       : run_assume_theorem.e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[2].a_tile_product
+    Expression : e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[2].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+[44]
+    Name       : run_assume_theorem.e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[3].a_tile_product
+    Expression : e2e.dut.u_mul.u_mul.u_tile_assume.gen_tile[3].a_tile_product
+    Type       : assume
+    Location   : run_assume_theorem.sv, 86
+
+    Status     : temporary
+-------------------------------------------------------------------------------
