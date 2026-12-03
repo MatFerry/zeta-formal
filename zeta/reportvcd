@@ -1,5 +1,5 @@
 
-
+==============================================================
 DETAILED RESULTS
 ==============================================================
 
@@ -19,7 +19,7 @@ DETAILED RESULTS
 
     Result     : proven
     Bound      : Infinite
-    Time       : 0.002 s
+    Time       : 0.013 s
     Engine     : Hp
 
 
@@ -31,8 +31,8 @@ DETAILED RESULTS
 
     Result     : covered
     Bound      : 1
-    Time       : 6.124 s
-    Engine     : B
+    Time       : 6.766 s
+    Engine     : Hp
 
 
 [4]
@@ -1735,7 +1735,7 @@ DETAILED RESULTS
 
     Result     : cex
     Bound      : 1
-    Time       : 4.874 s
+    Time       : 7.108 s
     Engine     : N
 
 
@@ -1771,7 +1771,7 @@ DETAILED RESULTS
 
     Result     : cex
     Bound      : 1
-    Time       : 4.874 s
+    Time       : 7.108 s
     Engine     : N
 
 
@@ -3161,10 +3161,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : run_theorem_vcd.sv, 601
 
-    Result     : proven
-    Bound      : Infinite
-    Time       : 0.000 s
-    Engine     : PRE
+    Result     : undetermined
+    Bound      : 2416389 - 
+    Time       : 324.354 s
+    Engine     : Tricustom14
 
 
 [265]
@@ -3199,8 +3199,8 @@ DETAILED RESULTS
 
     Result     : proven
     Bound      : Infinite
-    Time       : 0.000 s
-    Engine     : PRE
+    Time       : 321.811 s
+    Engine     : Tricustom14
 
 
 [268]
@@ -3223,7 +3223,7 @@ DETAILED RESULTS
 
     Result     : cex
     Bound      : 1
-    Time       : 4.874 s
+    Time       : 7.108 s
     Engine     : N
 
 
@@ -3233,10 +3233,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : run_theorem_vcd.sv, 614
 
-    Result     : cex
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [271]
@@ -3245,10 +3245,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : run_theorem_vcd.sv, 616
 
-    Result     : cex
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [272]
@@ -3257,10 +3257,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : run_theorem_vcd.sv, 618
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [273]
@@ -3276,10 +3276,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 238
 
-    Result     : unreachable
-    Bound      : Infinite
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [275]
@@ -3295,10 +3295,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 241
 
-    Result     : unreachable
-    Bound      : Infinite
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [277]
@@ -3307,10 +3307,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 409
 
-    Result     : cex
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [278]
@@ -3319,10 +3319,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 409
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [279]
@@ -3331,10 +3331,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 418
 
-    Result     : proven
-    Bound      : Infinite
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [280]
@@ -3343,10 +3343,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 418
 
-    Result     : unreachable
-    Bound      : Infinite
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [281]
@@ -3355,10 +3355,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 422
 
-    Result     : cex
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [282]
@@ -3367,10 +3367,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 422
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [283]
@@ -3379,10 +3379,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
 
-    Result     : cex
-    Bound      : 1
-    Time       : 3.919 s
-    Engine     : N
+    Result     : unprocessed
+    Bound      : 1 - 
+    Time       : 0.000 s
+    Engine     : ?
 
 
 [284]
@@ -3391,10 +3391,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [285]
@@ -3403,10 +3403,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 491
 
-    Result     : proven
-    Bound      : Infinite
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [286]
@@ -3415,10 +3415,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 491
 
-    Result     : unreachable
-    Bound      : Infinite
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [287]
@@ -3427,10 +3427,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 495
 
-    Result     : cex
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [288]
@@ -3439,10 +3439,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 495
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [289]
@@ -3451,10 +3451,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 498
 
-    Result     : cex
-    Bound      : 1
-    Time       : 3.527 s
-    Engine     : N
+    Result     : unprocessed
+    Bound      : 1 - 
+    Time       : 0.000 s
+    Engine     : ?
 
 
 [290]
@@ -3463,10 +3463,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 498
 
-    Result     : covered
-    Bound      : 1
-    Time       : 4.874 s
-    Engine     : N
+    Result     : unprocessed
+    Bound      : 1 - 
+    Time       : 0.000 s
+    Engine     : ?
 
 
 [291]
@@ -3475,10 +3475,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 500
 
-    Result     : cex
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [292]
@@ -3487,10 +3487,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 500
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [293]
@@ -3499,10 +3499,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 505
 
-    Result     : cex
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [294]
@@ -3511,10 +3511,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 505
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 [295]
@@ -3523,10 +3523,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 508
 
-    Result     : covered
-    Bound      : 1
-    Time       : 3.919 s
-    Engine     : N
+    Result     : unprocessed
+    Bound      : 1 - 
+    Time       : 0.000 s
+    Engine     : ?
 
 
 [296]
@@ -3535,10 +3535,10 @@ DETAILED RESULTS
     Type       : cover
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 603
 
-    Result     : covered
-    Bound      : 1
+    Result     : unprocessed
+    Bound      : 1 - 
     Time       : 0.000 s
-    Engine     : PRE
+    Engine     : ?
 
 
 -------------------------------------------------------------------------------
