@@ -45,22 +45,38 @@
 # The gate. The three checks named first above tell whether whatever was
 # loaded is right. The launcher goes on to the long proof only when
 # ap_vcd_start_loaded is proven, cp_vcd_state_checked is covered and every
-# ap_vcd_state_<i> is proven, and stops otherwise (ZETA_VCD_GATE=0 goes on
-# regardless). The first two look at the wrapper's cycle counter only; the
-# third is the one that looks at the design. A first run had the counter
-# right and 243 of the 266 registers free, the state machine among them.
-# ZETA_VCD_GATE_TIME_LIMIT bounds the proof of the comparisons (default
-# none; a comparison left open stops the launcher like a failed one).
+# ap_vcd_state_<i> is proven, and stops otherwise. The first two look at the
+# wrapper's cycle counter only; the third is the one that looks at the
+# design. A first run (zeta/reportvcd) had the counter right and 243 of the
+# 266 comparisons failing in the first proof cycle, that of dut.state among
+# them. A failing comparison fails in the first proof cycle. A passing one
+# needs a full proof (the counter never returns to the start cycle), which
+# is expected to be quick but has not been observed on a correct load, so
+# the proof of the comparisons has a time limit:
+#
+#   ZETA_VCD_GATE_TIME_LIMIT  given to "prove -time_limit" for the 266
+#                             comparisons together (default 30m; none for no
+#                             limit). A comparison left open stops the
+#                             launcher like a failed one.
+#   ZETA_VCD_GATE=0           reports the same and goes on to the long proof
+#                             whatever the three checks say.
+#
 # theorem_vcd_state.tsv in the results directory lists every comparison with
-# its register, the simulated value and the status.
+# its state signal, the simulated value and the status. If the first two
+# checks did not pass (possible only with ZETA_VCD_GATE=0) the statuses are
+# not a comparison with the VCD, and the first line of the table says so.
 #
 # The registers left unknown. A register that JasperGold's reset simulation
 # leaves unknown is free in the proof. Right after the reset command the
-# launcher asks JasperGold for those registers and stores the answer in
-# theorem_vcd_reset.txt. The spelling of that query was not checked against
-# a release either: "get_reset_info -x_value -with_flops", then
-# "get_reset_info -x_value", or the command in ZETA_VCD_RESET_INFO_CMD. A
-# query that JasperGold rejects is reported and does not stop the run.
+# launcher asks JasperGold for those registers and stores what the command
+# returns, as it is, in theorem_vcd_reset.txt. Neither the spelling of that
+# query nor what it returns (a list, a count, or nothing because it prints
+# to the log) was checked against a release: "get_reset_info -x_value
+# -with_flops", then "get_reset_info -x_value" if the first is rejected or
+# returns nothing, or the command in ZETA_VCD_RESET_INFO_CMD. A rejected
+# query is reported and does not stop the run. On a correct load the list is
+# not empty: dut.z_re, dut.z_im, dut.ovf and dut.unf have no reset and are
+# written only with the result.
 apply {{zeta_root} {
     set settings {
         ZETA_PROOFGRID_TCL ""
@@ -72,7 +88,7 @@ apply {{zeta_root} {
         ZETA_VCD_LOAD auto
         ZETA_VCD_RESET_CMD ""
         ZETA_VCD_GATE 1
-        ZETA_VCD_GATE_TIME_LIMIT ""
+        ZETA_VCD_GATE_TIME_LIMIT 30m
         ZETA_VCD_RESET_INFO_CMD ""
     }
     foreach {key default} $settings {
@@ -143,7 +159,7 @@ apply {{zeta_root} {
         # to this run's stimulus.
         file delete [file join $results_dir theorem_vcd.tsv] [file join $results_dir theorem_vcd.csv] \
             [file join $results_dir theorem_vcd_state.tsv] [file join $results_dir theorem_vcd_reset.txt]
-        # The register and the simulated value behind each state comparison.
+        # The state signal and the simulated value behind each comparison.
         foreach {- index register value} [regexp -all -inline \
                 {ap_vcd_state_([0-9]+): assert property \(@\(posedge clk\)\s+cycle != START \|\| (\S+) == ([^;\s]+)\);} \
                 $wrapper] {
@@ -221,28 +237,38 @@ apply {{zeta_root} {
             set queries [list {get_reset_info -x_value -with_flops} {get_reset_info -x_value}]
         }
         set reset_file [file join $results_dir theorem_vcd_reset.txt]
-        set answered 0
+        set reset_text "# reset loaded with '$loaded'\n"
+        set reset_answered 0
         foreach query $queries {
             if {[catch {uplevel #0 $query} answer]} {
                 puts "zeta: '$query' rejected ($answer)"
+                append reset_text "# $query\n# rejected: [string map [list "\n" " "] $answer]\n"
                 continue
             }
-            set answered 1
-            if {[catch {
-                set out [open $reset_file w]
-                puts $out "# reset loaded with '$loaded'"
-                puts $out "# $query"
-                puts $out $answer
-                close $out
-            } report_error]} {
-                catch {close $out}
-                puts "zeta: could not write $reset_file ($report_error)"
-            } else {
-                puts "zeta: answer of '$query' stored in $reset_file"
+            if {[string trim $answer] eq ""} {
+                puts "zeta: '$query' returned nothing: no register is unknown, or this\
+                      command prints its answer instead of returning it (see the log)"
+                append reset_text "# $query\n# returned nothing: no register is unknown, or the\
+                                   command prints its answer instead of returning it (see the log)\n"
+                continue
             }
+            append reset_text "# $query\n$answer\n"
+            set reset_answered 1
             break
         }
-        if {!$answered} {
+        set reset_written 0
+        if {[catch {
+            set out [open $reset_file w]
+            puts -nonewline $out $reset_text
+            close $out
+            set reset_written 1
+        } report_error]} {
+            catch {close $out}
+            puts "zeta: could not write $reset_file ($report_error)"
+        }
+        if {$reset_answered && $reset_written} {
+            puts "zeta: registers left unknown by the reset, as '$query' returned them: $reset_file"
+        } elseif {!$reset_answered} {
             puts "zeta: no list of the registers left unknown by the reset. Set\
                   ZETA_VCD_RESET_INFO_CMD to this release's command for it."
         }
@@ -253,27 +279,90 @@ apply {{zeta_root} {
         }
         if {$config(ZETA_ENGINE_MODE) ne ""} { set_engine_mode $config(ZETA_ENGINE_MODE) }
 
-        # Is the proof at the replayed state? Both answers are a few cycles
-        # deep at most, so ask before the long proof.
+        # Is the proof at the replayed state? Ask before the long proof.
         set properties [get_property_list]
         foreach name {ap_vcd_start_loaded cp_vcd_state_checked} {
             set gate($name) [lsearch -inline -glob $properties *$name]
             if {$gate($name) eq ""} { error "Property $name is not in the design" }
         }
+        # The comparisons in the design against those read from the wrapper.
+        set state_properties {}
+        set state_names {}
+        foreach property $properties {
+            if {[regexp {ap_vcd_state_([0-9]+)$} $property -> index]} {
+                if {![info exists compared($index)]} {
+                    if {$config(ZETA_VCD_GATE)} {
+                        error "Property $property is not in run_theorem_vcd.sv as this script\
+                               reads it. ZETA_VCD_GATE=0 goes on regardless."
+                    }
+                    puts "zeta: $property is not in run_theorem_vcd.sv as this script reads it"
+                    set compared($index) {? ?}
+                }
+                lappend state_properties $index $property
+                lappend state_names $property
+            }
+        }
+        if {[llength $state_names] != [array size compared]} {
+            set problem "[llength $state_names] ap_vcd_state_<i> properties in the design,\
+                         [array size compared] in run_theorem_vcd.sv"
+            if {$config(ZETA_VCD_GATE)} { error "$problem. ZETA_VCD_GATE=0 goes on regardless." }
+            puts "zeta: $problem"
+        }
+        set total [llength $state_names]
+        set state_file [file join $results_dir theorem_vcd_state.tsv]
+        # The table of the comparisons from their present statuses. Returns
+        # {written differ open counts}: whether the table was stored, the
+        # signals whose comparison failed, those not decided, and the
+        # statuses met with their counts.
+        set state_table {{field state_properties compared_list state_file note} {
+            array set compared $compared_list
+            set differ {}
+            set open_ones {}
+            set rows {}
+            if {$note ne ""} { lappend rows "# $note" }
+            foreach {index property} $state_properties {
+                set status [string tolower [apply $field $property status]]
+                lassign $compared($index) signal value
+                lappend rows [join [list $property $signal $value $status] "\t"]
+                incr count($status)
+                if {[string match *cex* $status]} {
+                    lappend differ $signal
+                } elseif {$status ne "proven"} {
+                    lappend open_ones $signal
+                }
+            }
+            set written 1
+            set temporary $state_file.[pid].tmp
+            if {[catch {
+                set out [open $temporary w]
+                puts $out [join $rows "\n"]
+                close $out
+                file rename -force $temporary $state_file
+            } report_error]} {
+                catch {close $out}
+                catch {file delete $temporary}
+                puts "zeta: could not write $state_file ($report_error)"
+                set written 0
+            }
+            set counts {}
+            foreach status [lsort [array names count]] { lappend counts "$status $count($status)" }
+            return [list $written $differ $open_ones [join $counts ", "]]
+        }}
+
         prove -property [list $gate(ap_vcd_start_loaded)]
         set start_status [string tolower [apply $field $gate(ap_vcd_start_loaded) status]]
         puts "zeta: ap_vcd_start_loaded is $start_status"
-        if {$start_status eq "cex"} {
-            if {$config(ZETA_VCD_GATE)} {
+        if {$start_status ne "proven" && $config(ZETA_VCD_GATE)} {
+            if {[string match *cex* $start_status]} {
                 error "The replay was not loaded ('$loaded'): the proof does not start at the\
                        replayed state. Try the other ZETA_VCD_LOAD, or ZETA_VCD_LOAD=cmd."
             }
-        } else {
-            if {$start_status ne "proven" && $config(ZETA_VCD_GATE)} {
-                error "ap_vcd_start_loaded is '$start_status', not 'proven': cannot tell whether\
-                       the replay was loaded ('$loaded'). Check it by hand; ZETA_VCD_GATE=0\
-                       goes on regardless."
-            }
+            error "ap_vcd_start_loaded is '$start_status', not 'proven': cannot tell whether\
+                   the replay was loaded ('$loaded'). Check it by hand; ZETA_VCD_GATE=0\
+                   goes on regardless."
+        }
+        set checked_status "not asked"
+        if {$start_status eq "proven"} {
             prove -property [list $gate(cp_vcd_state_checked)]
             set checked_status [string tolower [apply $field $gate(cp_vcd_state_checked) status]]
             puts "zeta: cp_vcd_state_checked is $checked_status"
@@ -286,69 +375,54 @@ apply {{zeta_root} {
                        whether the state comparison runs ('$loaded'). Check it by hand;\
                        ZETA_VCD_GATE=0 goes on regardless."
             }
-
-            # The counter is right. Is the design? Each comparison is decided
-            # in the first proof cycle.
-            set state_properties {}
-            foreach property $properties {
-                if {[regexp {ap_vcd_state_([0-9]+)$} $property -> index]} {
-                    if {![info exists compared($index)]} {
-                        error "Property $property is not in run_theorem_vcd.sv as read"
-                    }
-                    lappend state_properties $index $property
-                }
-            }
-            if {[llength $state_properties] != 2 * [array size compared]} {
-                error "[expr {[llength $state_properties] / 2}] ap_vcd_state_<i> properties in\
-                       the design, [array size compared] in run_theorem_vcd.sv"
-            }
+        }
+        # Without the two checks above, a proven ap_vcd_state_<i> says nothing
+        # (it holds wherever the counter is not at the start cycle).
+        set comparable [expr {$start_status eq "proven" && $checked_status eq "covered"}]
+        set state_note ""
+        if {$comparable} {
+            # The counter is right. Is the design?
             set gate_options {}
             if {$config(ZETA_VCD_GATE_TIME_LIMIT) ni {"" none}} {
                 set gate_options [list -time_limit $config(ZETA_VCD_GATE_TIME_LIMIT)]
             }
-            set state_names {}
-            foreach {index property} $state_properties { lappend state_names $property }
             prove -property $state_names {*}$gate_options
-            set differ {}
-            set open_ones {}
-            set rows {}
-            foreach {index property} $state_properties {
-                set status [string tolower [apply $field $property status]]
-                lassign $compared($index) register value
-                lappend rows [join [list $property $register $value $status] "\t"]
-                if {$status eq "cex"} {
-                    lappend differ $register
-                } elseif {$status ne "proven"} {
-                    lappend open_ones $register
-                }
-            }
-            set state_file [file join $results_dir theorem_vcd_state.tsv]
-            if {[catch {
-                set out [open $state_file w]
-                puts $out [join $rows "\n"]
-                close $out
-            } report_error]} {
-                catch {close $out}
-                puts "zeta: could not write $state_file ($report_error)"
-            }
-            set total [array size compared]
+            lassign [apply $state_table $field $state_properties [array get compared] \
+                         $state_file ""] written differ open_ones counts
             puts "zeta: state comparison: [expr {$total - [llength $differ] - [llength $open_ones]}]\
-                  of $total registers equal the VCD, [llength $differ] differ,\
-                  [llength $open_ones] not decided"
-            if {[llength $differ] > 0} {
-                puts "zeta: differ: [join [lrange $differ 0 19] { }][expr {[llength $differ] > 20 ? { ...} : {}}]"
-                if {$config(ZETA_VCD_GATE)} {
-                    error "[llength $differ] of $total registers do not have the VCD's value where\
-                           the proof starts ('$loaded'), so the proof would not be about the\
-                           simulated run. The list is in $state_file; the registers the reset\
-                           left unknown, if JasperGold gave them, in $reset_file.\
-                           ZETA_VCD_GATE=0 goes on regardless."
+                  of $total state signals equal the VCD, [llength $differ] differ,\
+                  [llength $open_ones] not decided (statuses: $counts)"
+            if {$written} {
+                set where "The list is in $state_file."
+                foreach {label signals} [list differ $differ "not decided" $open_ones] {
+                    if {[llength $signals] > 0} {
+                        puts "zeta: $label: [join [lrange $signals 0 19] { }][expr {[llength $signals] > 20 ? { ...} : {}}]"
+                    }
                 }
-            } elseif {[llength $open_ones] > 0 && $config(ZETA_VCD_GATE)} {
-                error "[llength $open_ones] of $total state comparisons were not decided\
-                       (list in $state_file): cannot tell whether the design is at the VCD's\
-                       state. Raise ZETA_VCD_GATE_TIME_LIMIT; ZETA_VCD_GATE=0 goes on regardless."
+            } else {
+                set where "The list is above ($state_file could not be written)."
+                puts "zeta: differ: [join $differ { }]"
+                puts "zeta: not decided: [join $open_ones { }]"
             }
+            if {[llength $differ] > 0 && $config(ZETA_VCD_GATE)} {
+                error "[llength $differ] of $total state signals do not have the VCD's value\
+                       where the proof starts ('$loaded'), so the proof would not be about the\
+                       simulated run. $where [expr {$reset_answered && $reset_written ?\
+                       "What JasperGold gave as left unknown by the reset is in $reset_file." :\
+                       "JasperGold gave no list of the registers left unknown by the reset."}]\
+                       ZETA_VCD_GATE=0 goes on regardless."
+            }
+            if {[llength $open_ones] > 0 && $config(ZETA_VCD_GATE)} {
+                error "[llength $open_ones] of $total state comparisons were not decided\
+                       (statuses: $counts): cannot tell whether the design is at the VCD's\
+                       state. $where The time limit of this step was\
+                       '$config(ZETA_VCD_GATE_TIME_LIMIT)' (ZETA_VCD_GATE_TIME_LIMIT).\
+                       ZETA_VCD_GATE=0 goes on regardless."
+            }
+        } else {
+            set state_note "not a comparison with the VCD: ap_vcd_start_loaded is\
+                            $start_status, cp_vcd_state_checked is $checked_status"
+            puts "zeta: no state comparison ($state_note)"
         }
 
         set prove_options {}
@@ -356,6 +430,10 @@ apply {{zeta_root} {
             set prove_options [list -time_limit $config(ZETA_PROVE_TIME_LIMIT)]
         }
         prove -all {*}$prove_options
+        if {!$comparable} {
+            # The statuses of the long proof, marked as not being a comparison.
+            apply $state_table $field $state_properties [array get compared] $state_file $state_note
+        }
 
         if {[catch {
             set tsv [file join $results_dir theorem_vcd.tsv]
