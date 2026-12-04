@@ -1970,10 +1970,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : /home/ferrantm/fpga-zeta-516210a/zeta/formal/em_compositional/e2e/snapshots/first_zero_neighbor_d20.sv, 580
 
-    Result     : undetermined
-    Bound      : 16505 - 
-    Time       : 2027.703 s
-    Engine     : Bm
+    Result     : proven
+    Bound      : Infinite
+    Time       : 127.746 s
+    Engine     : I
 
 
 [282]
@@ -2032,10 +2032,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 409
 
-    Result     : undetermined
-    Bound      : 16505 - 
-    Time       : 2027.703 s
-    Engine     : Bm
+    Result     : proven
+    Bound      : Infinite
+    Time       : 16.438 s
+    Engine     : Hp
 
 
 [288]
@@ -2104,10 +2104,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
 
-    Result     : undetermined
-    Bound      : 52 - 
-    Time       : 677.217 s
-    Engine     : L
+    Result     : proven
+    Bound      : Infinite
+    Time       : 52.124 s
+    Engine     : ADcustom7
 
 
 [294]
@@ -2176,10 +2176,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 498
 
-    Result     : undetermined
-    Bound      : 52 - 
-    Time       : 677.217 s
-    Engine     : L
+    Result     : proven
+    Bound      : Infinite
+    Time       : 208.439 s
+    Engine     : AGcustom11
 
 
 [300]
@@ -2200,10 +2200,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 500
 
-    Result     : undetermined
-    Bound      : 52 - 
-    Time       : 677.217 s
-    Engine     : L
+    Result     : proven
+    Bound      : Infinite
+    Time       : 85.846 s
+    Engine     : I
 
 
 [302]
