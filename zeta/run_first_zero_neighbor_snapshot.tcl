@@ -1,5 +1,6 @@
 # Source this file from zeta/ in the JasperGold Tcl console, like
-# run_first_zero_neighbor.tcl, to run the same off-line certificate point from
+# run_first_zero_neighbor.tcl, to run the same off-line certificate point (at
+# M = 50 Bernoulli terms, which the snapshot files were made with) from
 # a simulated state D cycles before the result instead of from reset.
 #
 #   set ::env(ZETA_SNAPSHOT_DEPTH) 200   ;# 20, 200 (default) or 2000
@@ -23,6 +24,7 @@ apply {{zeta_root} {
         ZETA_KIND e2e \
         ZETA_JOB offline_cert_R_snap_d$depth \
         ZETA_SNAPSHOT [file join $zeta_root formal em_compositional e2e snapshots first_zero_neighbor_d$depth.sv] \
+        ZETA_EM_M 50 \
         ZETA_CERTIFY_OFFLINE 1 \
         ZETA_SIGMA_LO 32'h00008001 \
         ZETA_SIGMA_HI 32'h00008001 \
