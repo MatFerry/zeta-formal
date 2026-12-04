@@ -1,10 +1,18 @@
 # Copy into zeta/ and source this file in the JasperGold Tcl console.
 # Complete Euler–Maclaurin RTL and the three full ROMs must be present.
 # The exact analytic enclosure is in first-zero-neighbor/certificates.json.
+# em_m below is the number of Bernoulli terms, ZETA_EM_M. At 2 the result
+# arrives 2,668 cycles after the request instead of 8,908 (Verilator), 1.3e-8
+# from the M = 50 value and inside the certificate window. Set it to 50 for
+# the earlier run; the job is offline_cert_R at 50 and offline_cert_R_m<M>
+# otherwise, so the two do not overwrite each other's results.
 apply {{zeta_root} {
-    set point_config {
-        ZETA_KIND e2e
-        ZETA_JOB offline_cert_R
+    set em_m 2
+    set point_config [list \
+        ZETA_KIND e2e \
+        ZETA_JOB [expr {$em_m == 50 ? "offline_cert_R" : "offline_cert_R_m$em_m"}] \
+        ZETA_EM_M $em_m]
+    append point_config {
         ZETA_CERTIFY_OFFLINE 1
         ZETA_SIGMA_LO 32'h00008001
         ZETA_SIGMA_HI 32'h00008001

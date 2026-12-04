@@ -7,8 +7,11 @@
 #   unit_mul   handshake contract of mpf_mul
 #   unit_add   handshake contract of mpf_add
 #   unit_npow  handshake contract of npow_s_kernel
+#   mpf_add    value contract of mpf_add (golden model and correct rounding)
+#   mpf_mul    value contract of mpf_mul, the mantissa product cut
 #   mag        magnitude checker against the exact reference
 #   e2e        full RTL on an input domain, a sign box, or an offline tile
+#              (ZETA_ASSUME_MUL=1: multipliers black-boxed, out = op1 * op2 assumed)
 #   theorem    interval exclusion under explicit finite-grid contracts
 #
 # Not run by its author: JasperGold was not available where this was written.
@@ -54,8 +57,8 @@ set results_dir [file normalize [zeta_env ZETA_RESULTS_DIR \
 cd [file normalize [file join [file dirname [info script]] ../..]]
 
 set kind [zeta_env ZETA_KIND ""]
-if {$kind ni {ctrl unit_mul unit_add unit_npow mag e2e gram limb_mul exp_mpf dataflow theorem}} {
-    error "Unknown ZETA_KIND '$kind'. Choose ctrl, unit_mul, unit_add, unit_npow, mag, e2e, gram, limb_mul, exp_mpf, dataflow, or theorem."
+if {$kind ni {ctrl unit_mul unit_add unit_npow mag e2e gram limb_mul exp_mpf mpf_add mpf_mul dataflow theorem}} {
+    error "Unknown ZETA_KIND '$kind'. Choose ctrl, unit_mul, unit_add, unit_npow, mag, e2e, gram, limb_mul, exp_mpf, mpf_add, mpf_mul, dataflow, or theorem."
 }
 set job [zeta_env ZETA_JOB $kind]
 if {![regexp {^[A-Za-z0-9_.-]+$} $job]} {
@@ -242,6 +245,20 @@ switch -- $kind {
             zeta_hex_value $name $literal 87
             lappend defines "+define+$name=$literal"
         }
+        # ZETA_EM_M: Bernoulli correction terms, 1 to 50 (default 50). The
+        # golden words and the snapshot files were made with 50.
+        set em_m [zeta_int_env ZETA_EM_M 50]
+        if {$em_m < 1 || $em_m > 50} {
+            error "ZETA_EM_M must be between 1 and 50, got '$em_m'"
+        }
+        if {$em_m != 50} {
+            foreach name {ZETA_EXPECT_RE ZETA_EXPECT_IM ZETA_BOX_EXPECT_RE ZETA_BOX_EXPECT_IM} {
+                if {[zeta_env $name ""] ne ""} {
+                    error "$name was made with ZETA_EM_M=50; unset it or use ZETA_EM_M=50"
+                }
+            }
+        }
+        lappend defines +define+ZETA_EM_M=$em_m
         lappend extra_sources formal/euler_maclaurin/mpf_magnitude.sv $here/e2e/zeta_em_e2e.sv
         set top zeta_em_e2e
         if {[zeta_int_env ZETA_RESET_ZERO 0]} {
@@ -288,6 +305,72 @@ switch -- $kind {
         lappend extra_sources $here/arith/exp_mpf_check.sv
         set top exp_mpf_check_top
         set stopat_signals {dut.p_mulk dut.p_kln2 dut.p_horner}
+    }
+    mpf_add {
+        # mpf_add against mpfloat.py and round-to-nearest-even; see
+        # arith/mpf_add_check.sv. The default format is Z64, the one the
+        # dataflow and e2e jobs instantiate.
+        set limbs [zeta_int_env ZETA_ADD_LIMBS 1]
+        set limbw [zeta_int_env ZETA_ADD_LIMBW 64]
+        set expw [zeta_int_env ZETA_ADD_EXPW 20]
+        set split_sub [zeta_int_env ZETA_ADD_SUB -1]
+        set d_lo [zeta_int_env ZETA_ADD_D_LO 0]
+        set d_hi [zeta_int_env ZETA_ADD_D_HI -1]
+        if {$limbs < 1 || $limbs > 4 || $limbw < 4 || $limbw > 64 || $expw < 5 || $expw > 24 ||
+            $limbs * $limbw + 2 >= (1 << $expw)} {
+            error "ZETA_ADD_LIMBS must be 1 to 4, ZETA_ADD_LIMBW 4 to 64, ZETA_ADD_EXPW 5 to 24 with 2^EXPW above the mantissa width + 2"
+        }
+        # An exponent difference is at most 2^EXPW - 1; a split above it would
+        # hold no finite pair and pass for nothing.
+        if {$split_sub ni {-1 0 1} || $d_lo < 0 || $d_lo >= (1 << $expw) ||
+            ($d_hi >= 0 && $d_hi < $d_lo)} {
+            error "ZETA_ADD_SUB must be -1, 0 or 1; ZETA_ADD_D_LO 0 to 2^EXPW - 1; ZETA_ADD_D_HI -1 or at least ZETA_ADD_D_LO"
+        }
+        set rtl {
+            rtl/common/prim/lzc.sv
+            rtl/common/mp/limb_shift.sv
+            rtl/common/mp/limb_addsub.sv
+            rtl/common/mp/mpf_add.sv
+        }
+        foreach {name value} [list ZETA_ADD_LIMBS $limbs ZETA_ADD_LIMBW $limbw ZETA_ADD_EXPW $expw \
+                                   ZETA_ADD_SUB $split_sub ZETA_ADD_D_LO $d_lo ZETA_ADD_D_HI $d_hi] {
+            lappend defines +define+$name=$value
+        }
+        lappend extra_sources $here/arith/mpf_add_check.sv
+        set top mpf_add_check_top
+    }
+    mpf_mul {
+        # mpf_mul against mpfloat.py and round-to-nearest-even, with the
+        # mantissa product net cut; see arith/mpf_mul_check.sv. The default
+        # format is Z64. ZETA_MUL_REAL=1 keeps the real multiplier.
+        set limbs [zeta_int_env ZETA_MUL_LIMBS 1]
+        set limbw [zeta_int_env ZETA_MUL_LIMBW 64]
+        set expw [zeta_int_env ZETA_MUL_EXPW 20]
+        set tw [zeta_int_env ZETA_MUL_TW 32]
+        set real_product [zeta_int_env ZETA_MUL_REAL 0]
+        if {$limbs < 1 || $limbs > 4 || $limbw < 4 || $limbw > 64 || $expw < 5 || $expw > 24} {
+            error "ZETA_MUL_LIMBS must be 1 to 4, ZETA_MUL_LIMBW 4 to 64, ZETA_MUL_EXPW 5 to 24"
+        }
+        if {$tw < 2 || ($limbs * $limbw) % $tw != 0} {
+            error "ZETA_MUL_TW must be at least 2 and divide the mantissa width"
+        }
+        if {$real_product ni {0 1}} {
+            error "ZETA_MUL_REAL must be 0 or 1, got '$real_product'"
+        }
+        set rtl {
+            rtl/arch/generic-sim/mul_tile.sv
+            rtl/common/mp/limb_mul.sv
+            rtl/common/mp/mpf_mul.sv
+        }
+        foreach {name value} [list ZETA_MUL_LIMBS $limbs ZETA_MUL_LIMBW $limbw ZETA_MUL_EXPW $expw \
+                                   ZETA_MUL_TW $tw ZETA_MUL_REAL $real_product] {
+            lappend defines +define+$name=$value
+        }
+        lappend extra_sources $here/arith/mpf_mul_check.sv
+        set top mpf_mul_check_top
+        if {!$real_product} {
+            set stopat_signals {dut.p}
+        }
     }
     gram {
         # Z(t) at two heights through rs_z_unit and rs_power_sum.
@@ -363,6 +446,9 @@ if {$snapshot ne ""} {
     if {$kind ne "e2e"} {
         error "ZETA_SNAPSHOT applies to ZETA_KIND=e2e only"
     }
+    if {$em_m != 50} {
+        error "The snapshot files hold the state of an M = 50 run; ZETA_SNAPSHOT needs ZETA_EM_M=50"
+    }
     set snapshot [file normalize $snapshot]
     if {![file isfile $snapshot]} {
         error "Snapshot file does not exist: $snapshot"
@@ -370,6 +456,33 @@ if {$snapshot ne ""} {
     lappend extra_sources $snapshot
     set top zeta_em_e2e_snapshot
     set reset_command {reset -expression {!snap_rst_n}}
+}
+
+# ZETA_ASSUME_MUL=1 (kind e2e): every multiplier becomes a black box with the
+# assumption out = op1 * op2 (run_assume_theorem.sv at the project root).
+# mul_tile is black-boxed, the combinational products are cut, and the bound
+# assumptions give each of them its product back. The top stays zeta_em_e2e
+# with this run's defines; the file's own top, run_assume_theorem, is the
+# first-zero-neighbour point for a direct run.
+set assume_mul [zeta_int_env ZETA_ASSUME_MUL 0]
+if {$assume_mul ni {0 1}} {
+    error "ZETA_ASSUME_MUL must be 0 or 1, got '$assume_mul'"
+}
+if {$assume_mul} {
+    if {$kind ne "e2e"} {
+        error "ZETA_ASSUME_MUL applies to ZETA_KIND=e2e only"
+    }
+    lappend extra_sources run_assume_theorem.sv
+    lappend elaborate_options -bbox_m mul_tile
+    set dut_path [expr {$top eq "zeta_em_e2e_snapshot" ? "e2e.dut" : "dut"}]
+    foreach product {
+        u_npow.p_slnn u_npow.u_phase.product
+        u_npow.u_exp.p_mulk u_npow.u_exp.p_kln2 u_npow.u_exp.p_horner
+        u_npow.u_cexp.p_z u_npow.u_cexp.p_zre u_npow.u_cexp.p_zim
+        u_npow.u_cexp.p_tc_re u_npow.u_cexp.p_ts_im u_npow.u_cexp.p_tc_im u_npow.u_cexp.p_ts_re
+    } {
+        lappend stopat_signals $dut_path.$product
+    }
 }
 
 set max_trace_length [zeta_env ZETA_MAX_TRACE_LENGTH ""]
@@ -395,8 +508,9 @@ if {$proofgrid_tcl ne ""} {
     puts "Loading ProofGrid setup [file tail $proofgrid_tcl]"
     uplevel #0 [list source $proofgrid_tcl]
 }
-# In simulation out_valid follows the accepted request after 6598 + 55*N
-# cycles: 8,908 at N = 42 (zero 1) and 10,888 at N = 78 (zero 50).
+# In simulation out_valid follows the accepted request after 98 + 55*N + 130*M
+# cycles: at M = 50, 8,908 at N = 42 (zero 1) and 10,888 at N = 78 (zero 50);
+# at ZETA_EM_M=2, 2,668 at N = 42.
 # Formal trace length also depends on reset and sampling in Jasper.
 if {$max_trace_length ne ""} {
     set_max_trace_length $max_trace_length

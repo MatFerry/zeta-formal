@@ -89,6 +89,14 @@
   `define ZETA_ENTRY_ROWS 9119
   `define ZETA_ENTRIES_FILE "sim_build/zeta_formal/entries_released.mem"
 `endif
+// ZETA_EM_M=<M>, 1 to 50: the number of Bernoulli correction terms, the first
+// M rows of bern.mem. N still follows the M = 50 rule in host_n, so a smaller
+// M only shortens the tail (98 + 55*N + 130*M cycles to the result). The
+// golden words (ZETA_EXPECT_*, ZETA_BOX_EXPECT_*) and the snapshot files were
+// made with M = 50.
+`ifndef ZETA_EM_M
+  `define ZETA_EM_M 50
+`endif
 
 module zeta_em_e2e #(
     parameter logic [31:0] SIGMA_LO = `ZETA_SIGMA_LO,
@@ -120,7 +128,9 @@ module zeta_em_e2e #(
   localparam int WIDTH = 64;
   localparam int EXPW = 20;
   localparam int MPW = WIDTH + EXPW + 3;
-  localparam int M = 50;
+  // bern.mem holds BERN_ROWS rows; the DUT is sent the first M of them.
+  localparam int BERN_ROWS = 50;
+  localparam int M = `ZETA_EM_M;
   localparam int N_MIN = 38;
   localparam int N_MAX = 9118;
   localparam int ENTRY_ROWS = `ZETA_ENTRY_ROWS;
@@ -145,6 +155,13 @@ module zeta_em_e2e #(
   localparam logic [31:0] SIGMA_MID = (SIGMA_LO + SIGMA_HI) / 2;
   localparam int BOX_REQUESTS = 6;
   localparam bit BOX_MODE = SIGN_BOX || SYMBOLIC_BOX;
+
+  if (M < 1 || M > BERN_ROWS) begin : invalid_em_m
+    $error("ZETA_EM_M must be between 1 and 50, the rows of bern.mem");
+  end
+  if (M != BERN_ROWS && (HAS_EXPECT || HAS_BOX_EXPECT)) begin : em_m_golden
+    $error("ZETA_EXPECT_* and ZETA_BOX_EXPECT_* golden words were made with ZETA_EM_M=50");
+  end
 
   function automatic int msb_index(input logic [63:0] value);
     int index;
@@ -332,7 +349,7 @@ module zeta_em_e2e #(
 
   logic [231:0] entries [0:ENTRY_ROWS-1];
   logic [MPW-1:0] inv_np2_table [0:N_MAX-N_MIN];
-  logic [MPW-1:0] bern_table [0:M-1];
+  logic [MPW-1:0] bern_table [0:BERN_ROWS-1];
   initial begin
     $readmemh(`ZETA_ENTRIES_FILE, entries);
     $readmemh("sim_build/zeta_formal/inv_np2.mem", inv_np2_table);
