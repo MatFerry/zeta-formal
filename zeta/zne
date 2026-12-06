@@ -1,0 +1,25 @@
+
+
+==============================================================
+SUMMARY
+==============================================================
+    Total Tasks           : 1
+    Total Properties      : 24
+          assumptions     : 2                   
+           - approved     : 0                   ( 0.0% )
+           - temporary    : 2                   ( 100.0% )
+          assertions      : 9                   
+           - proven       : 3                   ( 33.3% )
+           - marked_proven: 0                   ( 0.0% )
+           - cex          : 2                   ( 22.2% )
+           - ar_cex       : 0                   ( 0.0% )
+           - undetermined : 4                   ( 44.4% )
+           - unprocessed  : 0                   ( 0.0% )
+           - error        : 0                   ( 0.0% )
+          covers          : 13                  
+           - unreachable  : 0                   ( 0.0% )
+           - covered      : 13                  ( 100.0% )
+           - ar_covered   : 0                   ( 0.0% )
+           - undetermined : 0                   ( 0.0% )
+           - unprocessed  : 0                   ( 0.0% )
+           - error        : 0                   ( 0.0% )
