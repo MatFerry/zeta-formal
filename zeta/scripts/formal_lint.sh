@@ -82,6 +82,19 @@ check "e2e off-line certificate" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 \
     "-DZETA_CERT_RTL_HI=87'h0000018000000000000000" \
     "-DZETA_CERT_ERROR=87'h0000008000000000000000" \
     "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+for snap_m in 50 2; do
+    snap_tag=""
+    if [[ $snap_m != 50 ]]; then snap_tag=_m$snap_m; fi
+    snap_file=$comp/e2e/snapshots/first_zero_neighbor${snap_tag}_d200.sv
+    check "e2e snapshot d200 M=$snap_m" zeta_em_e2e_snapshot -DZETA_CERTIFY_OFFLINE=1 \
+        -DZETA_EM_M=$snap_m \
+        "-DZETA_SIGMA_LO=32'h00008001" "-DZETA_SIGMA_HI=32'h00008001" \
+        "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \
+        "-DZETA_CERT_RTL_LO=87'h0ffff09eb27e78e4adf9d6" \
+        "-DZETA_CERT_RTL_HI=87'h0ffff1843f6964be90fade" \
+        "-DZETA_CERT_ERROR=87'h0fffeed398a8a130e7f7cd" \
+        "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv "$snap_file"
+done
 check "e2e off-line certificate M=2" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 -DZETA_EM_M=2 \
     "-DZETA_SIGMA_LO=32'h00007fff" "-DZETA_SIGMA_HI=32'h00007fff" \
     "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \

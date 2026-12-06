@@ -708,8 +708,16 @@ deep part can come from simulation and JasperGold starts close to the end.
    The wrapper `zeta_em_e2e_snapshot` ties off the design reset, pins the
    280 state signals listed in `e2e/state_regs.txt` in the first cycle, and
    adds `ap_snapshot_matches_sim` (the result equals the simulated words) and
-   `cp_snapshot_result`. Snapshots 20, 200 and 2000 cycles before the result
-   of the first-zero neighbour are committed under `e2e/snapshots/`.
+   `cp_snapshot_result`. It also pins rows 0 to M-1 of `bern_table` in every
+   cycle to the rows of `sim_build/zeta_formal/bern.mem` (`--bern` names
+   another file), after checking each Bernoulli handshake of the VCD against
+   them. The harness loads that table with `$readmemh` in an `initial`
+   block, which a formal tool need not honour. The other tables are not
+   pinned; they are read 240 or more cycles before the result (M = 2), or
+   thousands (M = 50), so the 2000-cycle start still relies on their
+   `initial` load. Snapshots 20, 200 and 2000 cycles before the result of the
+   first-zero neighbour, at M = 50 and M = 2 (`_m2`), are committed under
+   `e2e/snapshots/`.
 
 3. Run it: `source run_first_zero_neighbor_snapshot.tcl` from `zeta/`
    (`ZETA_SNAPSHOT_DEPTH` 20, 200 or 2000), or set `ZETA_SNAPSHOT=<file>` for
@@ -721,7 +729,12 @@ What this establishes: the last D cycles of one simulated run, checked by
 JasperGold, with the certificate assertions evaluated on the RTL result. The
 first 8,900 − D cycles are simulation evidence. `ap_snapshot_matches_sim`
 failing means the pinned state is incomplete or the tools disagree; removing
-one pinned register (`acc_r`) makes it fail in SymbiYosys.
+one pinned register (`acc_r`) makes it fail in SymbiYosys. Before the
+`bern_table` rows were pinned, the M = 2 start 200 cycles before the result
+failed in JasperGold at the first result cycle (bound 201), while the
+20-cycle start, which reads no table, was proven. Both Bernoulli reads of
+that run fall in the last 200 cycles (156 and 26 cycles before the result).
+Whether the pins close it has not been run.
 
 Rerun `sim/state_regs.py` (yosys with the slang plugin) after an RTL change:
 `trace_snapshot.py` refuses a VCD that lacks a listed signal. Checked locally
