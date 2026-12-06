@@ -1,0 +1,15 @@
+cycle 1: rst_n=1'h1 accepted=1'h1 pending=1'h0 dut.state=6'h00 entry_count=14'h0000 bern_count=2'h0 dut.n_ctr=24'h000000 dut.n_q=24'h000000 dut.u_npow.state=4'h0 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 2: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h01 entry_count=14'h0000 bern_count=2'h0 dut.n_ctr=24'h000001 dut.n_q=24'h00002a dut.u_npow.state=4'h0 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 3: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0001 bern_count=2'h0 dut.n_ctr=24'h000001 dut.n_q=24'h00002a dut.u_npow.state=4'h0 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 5: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0001 bern_count=2'h0 dut.n_ctr=24'h000001 dut.n_q=24'h00002a dut.u_npow.state=4'h2 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 10: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0001 bern_count=2'h0 dut.n_ctr=24'h000001 dut.n_q=24'h00002a dut.u_npow.state=4'h4 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 20: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0001 bern_count=2'h0 dut.n_ctr=24'h000001 dut.n_q=24'h00002a dut.u_npow.state=4'h4 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 50: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0002 bern_count=2'h0 dut.n_ctr=24'h000002 dut.n_q=24'h00002a dut.u_npow.state=4'h1 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 100: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0003 bern_count=2'h0 dut.n_ctr=24'h000003 dut.n_q=24'h00002a dut.u_npow.state=4'h4 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 140: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h01 entry_count=14'h0003 bern_count=2'h0 dut.n_ctr=24'h000004 dut.n_q=24'h00002a dut.u_npow.state=4'h0 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 145: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0004 bern_count=2'h0 dut.n_ctr=24'h000004 dut.n_q=24'h00002a dut.u_npow.state=4'h4 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 200: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0005 bern_count=2'h0 dut.n_ctr=24'h000005 dut.n_q=24'h00002a dut.u_npow.state=4'h4 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 285: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0007 bern_count=2'h0 dut.n_ctr=24'h000007 dut.n_q=24'h00002a dut.u_npow.state=4'h4 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 300: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0007 bern_count=2'h0 dut.n_ctr=24'h000007 dut.n_q=24'h00002a dut.u_npow.state=4'h4 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 326: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0008 bern_count=2'h0 dut.n_ctr=24'h000008 dut.n_q=24'h00002a dut.u_npow.state=4'h1 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
+cycle 357: rst_n=1'h1 accepted=1'h0 pending=1'h1 dut.state=6'h02 entry_count=14'h0008 bern_count=2'h0 dut.n_ctr=24'h000008 dut.n_q=24'h00002a dut.u_npow.state=4'h8 dut.u_mul.u_mul.vpipe=4'h0 out_valid=1'h0
