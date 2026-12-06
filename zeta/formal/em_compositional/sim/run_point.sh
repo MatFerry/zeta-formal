@@ -30,8 +30,11 @@
 # words and trace_replay.py assume 50, so ZETA_EXPECT_* and ZETA_BOX_EXPECT_*
 # need 50. trace_snapshot.py records M from the VCD (snapshot files at M != 50
 # are named first_zero_neighbor_m<M>_d<D>.sv).
+# ZETA_ROM_BIND=1 builds the tables the way the formal runs do: the constants
+# of sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py),
+# bound into the design, instead of the initial $readmemh loads.
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,32p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,35p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -197,6 +200,21 @@ if (( em_m != 50 )); then
     em_m_tag=_m$em_m
 fi
 
+rom_bind=()
+rom_bind_tag=
+case ${ZETA_ROM_BIND:-0} in
+    0) ;;
+    1)
+        if [[ ! -r sim_build/zeta_formal/rom_bind.sv ]]; then
+            printf 'Missing sim_build/zeta_formal/rom_bind.sv. Run python3 formal/em_compositional/rom_bind.py first.\n' >&2
+            exit 1
+        fi
+        rom_bind=(-DZETA_ROM_BIND=1)
+        rom_bind_tag=_rombind
+        ;;
+    *) printf 'ZETA_ROM_BIND must be 0 or 1\n' >&2; exit 2 ;;
+esac
+
 for rom in entries_released inv_np2 bern; do
     if [[ ! -r sim_build/zeta_formal/$rom.mem ]]; then
         printf 'Missing %s. Run python3 formal/euler_maclaurin/gen_tables.py first.\n' "sim_build/zeta_formal/$rom.mem" >&2
@@ -209,12 +227,13 @@ build_root=${ZETA_SIM_BUILD:-$repo/sim_build/zeta_compositional}
 if [[ $build_root == *[[:space:]]* ]]; then build_root=${TMPDIR:-/tmp}/zeta_compositional_sim; fi
 if [[ $build_root == *[[:space:]]* ]]; then build_root=/tmp/zeta_compositional_sim; fi
 mkdir -p -- "$build_root"
-build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${path_tag}${trace_tag}${em_m_tag}
+build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${path_tag}${trace_tag}${em_m_tag}${rom_bind_tag}
 
 verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTITOP -O2 -j "${ZETA_SIM_JOBS:-4}" \
     "-DZETA_SIGMA_LO=32'h$sigma" "-DZETA_SIGMA_HI=32'h$sigma_hi" \
     "-DZETA_T_LO=32'h$t" "-DZETA_T_HI=32'h$t_hi" \
     ${box[@]+"${box[@]}"} ${cert[@]+"${cert[@]}"} ${path[@]+"${path[@]}"} ${trace[@]+"${trace[@]}"} \
+    ${rom_bind[@]+"${rom_bind[@]}"} \
     "-DZETA_EPS_EXP=$eps_exp" "-DZETA_EPS_FROM_RE_ONEHALF_EXP=$sigma_eps_exp" "-DZETA_EM_M=$em_m" \
     ${expect[@]+"${expect[@]}"} \
     --top tb_point --Mdir "$build" -o sim \
@@ -224,7 +243,7 @@ verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTIT
     rtl/common/fn/exp_mpf.sv rtl/common/fn/cexp_turns.sv rtl/common/zeta/npow_s_kernel.sv \
     rtl/common/zeta/euler_maclaurin_top.sv formal/euler_maclaurin/mpf_magnitude.sv \
     $here/e2e/zeta_em_e2e.sv $here/ctrl/em_ctrl_checker.sv $here/ctrl/em_ctrl_top.sv \
-    $here/sim/tb_point.sv > "$build.log" 2>&1 || { tail -20 "$build.log" >&2; exit 1; }
+    $here/sim/tb_point.sv ${rom_bind[@]+sim_build/zeta_formal/rom_bind.sv} > "$build.log" 2>&1 || { tail -20 "$build.log" >&2; exit 1; }
 
 args=(+verilator+error+limit+1000)
 if [[ $# == 3 ]]; then args+=(+verilator+rand+reset+2 "+verilator+seed+$3"); fi

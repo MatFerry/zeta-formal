@@ -47,10 +47,14 @@ module cexp_turns #(
   logic signed [CONSTW-1:0] econsts [0:CONST_LINES-1];
   // verilator lint_on UNUSEDSIGNAL
 
+  // ZETA_ROM_BIND: a bound module drives tbl and econsts instead (formal
+  // runs; see formal/em_compositional/rom_bind.py).
+`ifndef ZETA_ROM_BIND
   initial begin
     $readmemh(CEXP_ROM, tbl);
     $readmemh(EXP_ROM, econsts);
   end
+`endif
 
   typedef enum logic [2:0] { IDLE, ZC, HORNER, TMUL, NORMC, NORMS, EMIT } state_e;
   state_e state;

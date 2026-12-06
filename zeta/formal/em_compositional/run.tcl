@@ -34,6 +34,18 @@ proc zeta_int_env {name default} {
     return $value
 }
 
+# The md5 of a file in lower-case hex, or "" when no md5 tool answers.
+proc zeta_md5 {path} {
+    if {![catch {package require md5}]} {
+        return [string tolower [md5::md5 -hex -file $path]]
+    } elseif {![catch {exec md5sum $path} answer]} {
+        return [lindex $answer 0]
+    } elseif {![catch {exec md5 -q $path} answer]} {
+        return [string trim $answer]
+    }
+    return ""
+}
+
 proc zeta_hex_value {name literal bits} {
     if {![regexp [format {^%d'h([0-9a-fA-F][0-9a-fA-F_]*)$} $bits] $literal -> digits]} {
         error "$name must be a $bits-bit hex literal, got '$literal'"
@@ -311,6 +323,42 @@ switch -- $kind {
         }
         lappend defines +define+ZETA_EM_M=$em_m
         lappend extra_sources formal/euler_maclaurin/mpf_magnitude.sv $here/e2e/zeta_em_e2e.sv
+        # ZETA_ROM_BIND (default 1): the tables of the harness and of the npow
+        # unit come from the constants of sim_build/zeta_formal/rom_bind.sv,
+        # bound into the design, instead of the initial $readmemh loads, which
+        # JasperGold on the farm read as zero. The file is written by
+        # formal/em_compositional/rom_bind.py from the .mem files and lists
+        # their md5; a table changed since is refused.
+        set rom_bind [zeta_int_env ZETA_ROM_BIND 1]
+        if {$rom_bind ni {0 1}} {
+            error "ZETA_ROM_BIND must be 0 or 1, got '$rom_bind'"
+        }
+        if {$rom_bind} {
+            set rom_bind_file sim_build/zeta_formal/rom_bind.sv
+            if {![file isfile $rom_bind_file]} {
+                error "Missing $rom_bind_file. Run python3 formal/em_compositional/rom_bind.py first."
+            }
+            set rom_bind_fh [open $rom_bind_file r]
+            set rom_bind_head [read $rom_bind_fh 4096]
+            close $rom_bind_fh
+            set rom_bind_tables [regexp -all -inline -line {^// table (\S+) md5 ([0-9a-f]{32}) rows \d+$} $rom_bind_head]
+            if {![llength $rom_bind_tables]} {
+                error "$rom_bind_file lists no tables; regenerate it with formal/em_compositional/rom_bind.py"
+            }
+            foreach {match table table_md5} $rom_bind_tables {
+                if {![file isfile $table]} {
+                    error "Missing $table, listed in $rom_bind_file. Run python3 formal/euler_maclaurin/gen_tables.py first."
+                }
+                set now_md5 [zeta_md5 $table]
+                if {$now_md5 eq ""} {
+                    puts "zeta: could not compute the md5 of $table; check by hand that it is $table_md5"
+                } elseif {$now_md5 ne $table_md5} {
+                    error "$table (md5 $now_md5) has changed since $rom_bind_file was written (md5 $table_md5). Rerun python3 formal/em_compositional/rom_bind.py."
+                }
+            }
+            lappend defines +define+ZETA_ROM_BIND=1
+            lappend extra_sources $rom_bind_file
+        }
         set top zeta_em_e2e
         if {[zeta_int_env ZETA_RESET_ZERO 0]} {
             set reset_command {reset -expression {!rst_n} -non_resettable_regs 0}
@@ -524,14 +572,7 @@ if {$snapshot ne ""} {
         if {![file isfile $bern_file]} {
             puts "zeta: $bern_file is missing; the snapshot's bern_table pins supply the rows"
         } else {
-            set bern_md5 ""
-            if {![catch {package require md5} message]} {
-                set bern_md5 [string tolower [md5::md5 -hex -file $bern_file]]
-            } elseif {![catch {exec md5sum $bern_file} message]} {
-                set bern_md5 [lindex $message 0]
-            } elseif {![catch {exec md5 -q $bern_file} message]} {
-                set bern_md5 [string trim $message]
-            }
+            set bern_md5 [zeta_md5 $bern_file]
             if {$bern_md5 eq ""} {
                 puts "zeta: could not compute the md5 of $bern_file; check by hand that it is $snap_bern_md5"
             } elseif {$bern_md5 ne $snap_bern_md5} {

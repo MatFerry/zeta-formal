@@ -50,9 +50,13 @@ module exp_mpf #(
 
   logic signed [CONSTW-1:0] consts [0:TERMS+1];  // [0]=ln2 [1]=1/ln2 [2+j]=1/j!
 
+  // ZETA_ROM_BIND: a bound module drives consts instead (formal runs; see
+  // formal/em_compositional/rom_bind.py).
+`ifndef ZETA_ROM_BIND
   initial begin
     $readmemh(CONSTS_ROM, consts);
   end
+`endif
 
   typedef enum logic [2:0] { IDLE, MULK, REDK, HORNER, NORM, EMIT } state_e;
   state_e state;

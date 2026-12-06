@@ -95,6 +95,23 @@ for snap_m in 50 2; do
         "-DZETA_CERT_ERROR=87'h0fffeed398a8a130e7f7cd" \
         "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv "$snap_file"
 done
+# The bound tables of the formal runs (run.tcl ZETA_ROM_BIND=1) need the
+# generated sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py).
+if [[ -r sim_build/zeta_formal/rom_bind.sv ]]; then
+    check "e2e point, bound tables" zeta_em_e2e "${point[@]}" -DZETA_ROM_BIND=1 \
+        "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv sim_build/zeta_formal/rom_bind.sv
+    check "e2e snapshot d200 M=2, bound tables" zeta_em_e2e_snapshot -DZETA_CERTIFY_OFFLINE=1 \
+        -DZETA_EM_M=2 -DZETA_ROM_BIND=1 \
+        "-DZETA_SIGMA_LO=32'h00008001" "-DZETA_SIGMA_HI=32'h00008001" \
+        "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \
+        "-DZETA_CERT_RTL_LO=87'h0ffff09eb27e78e4adf9d6" \
+        "-DZETA_CERT_RTL_HI=87'h0ffff1843f6964be90fade" \
+        "-DZETA_CERT_ERROR=87'h0fffeed398a8a130e7f7cd" \
+        "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv $comp/e2e/snapshots/first_zero_neighbor_m2_d200.sv \
+        sim_build/zeta_formal/rom_bind.sv
+else
+    printf 'skip  e2e with bound tables: no sim_build/zeta_formal/rom_bind.sv\n'
+fi
 check "e2e off-line certificate M=2" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 -DZETA_EM_M=2 \
     "-DZETA_SIGMA_LO=32'h00007fff" "-DZETA_SIGMA_HI=32'h00007fff" \
     "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \

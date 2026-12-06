@@ -416,11 +416,17 @@ module zeta_em_e2e #(
   logic [231:0] entries [0:ENTRY_ROWS-1];
   logic [MPW-1:0] inv_np2_table [0:N_MAX-N_MIN];
   logic [MPW-1:0] bern_table [0:BERN_ROWS-1];
+  // ZETA_ROM_BIND: the bound module zeta_rom_e2e_tables of
+  // sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py)
+  // drives the three tables instead. JasperGold on the farm read the tables
+  // of these initial blocks as zero.
+`ifndef ZETA_ROM_BIND
   initial begin
     $readmemh(`ZETA_ENTRIES_FILE, entries);
     $readmemh("sim_build/zeta_formal/inv_np2.mem", inv_np2_table);
     $readmemh("sim_build/zeta_formal/bern.mem", bern_table);
   end
+`endif
   assign {lnn_fx, lnn2pi} = entries[entry_index];
 
   // 1/(s-1) = (-a - i*b) * 2^16 / (a*a + b*b), in raw Q16.16 units.
