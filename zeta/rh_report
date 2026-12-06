@@ -1,0 +1,190 @@
+
+
+==============================================================
+DETAILED RESULTS
+==============================================================
+
+---[ <embedded> ]--------------------------------------------------------------
+[1]
+    Name       : zeta_em_e2e.a_legal_q16
+    Expression : a_legal_q16
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 255
+
+    Status     : temporary
+[2]
+    Name       : zeta_em_e2e.a_legal_q16:precondition1
+    Expression : a_legal_q16_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 255
+
+    Result     : covered
+    Bound      : 1
+    Time       : 19.480 s
+    Engine     : N
+
+
+[3]
+    Name       : zeta_em_e2e.a_input_box
+    Expression : a_input_box
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 258
+
+    Status     : temporary
+[4]
+    Name       : zeta_em_e2e.a_input_box:precondition1
+    Expression : a_input_box_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 258
+
+    Result     : covered
+    Bound      : 1
+    Time       : 19.480 s
+    Engine     : N
+
+
+[5]
+    Name       : zeta_em_e2e.ap_result_has_request
+    Expression : ap_result_has_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
+
+    Result     : undetermined
+    Bound      : 2319 - 
+    Time       : 460.760 s
+    Engine     : Tri
+
+
+[6]
+    Name       : zeta_em_e2e.ap_result_has_request:precondition1
+    Expression : ap_result_has_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
+
+    Result     : undetermined
+    Bound      : 175 - 
+    Time       : 211.285 s
+    Engine     : AM
+
+
+[7]
+    Name       : zeta_em_e2e.small_result.ap_small_implies_near_half
+    Expression : small_result.ap_small_implies_near_half
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 429
+
+    Result     : undetermined
+    Bound      : 994 - 
+    Time       : 6371.892 s
+    Engine     : AMcustom5
+
+
+[8]
+    Name       : zeta_em_e2e.small_result.ap_small_implies_near_half:precondition1
+    Expression : small_result.ap_small_implies_near_half_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 429
+
+    Result     : undetermined
+    Bound      : 111 - 
+    Time       : 4442.797 s
+    Engine     : Bm
+
+
+[9]
+    Name       : zeta_em_e2e.small_result.cp_small_result
+    Expression : small_result.cp_small_result
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 431
+
+    Result     : undetermined
+    Bound      : 111 - 
+    Time       : 4442.798 s
+    Engine     : Bm
+
+
+[10]
+    Name       : zeta_em_e2e.ap_rom_covers_request
+    Expression : ap_rom_covers_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 435
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.002 s
+    Engine     : N
+
+
+[11]
+    Name       : zeta_em_e2e.ap_rom_covers_request:precondition1
+    Expression : ap_rom_covers_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 435
+
+    Result     : covered
+    Bound      : 1
+    Time       : 19.480 s
+    Engine     : N
+
+
+[12]
+    Name       : zeta_em_e2e.ap_flags_clear
+    Expression : ap_flags_clear
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 439
+
+    Result     : undetermined
+    Bound      : 2319 - 
+    Time       : 281.695 s
+    Engine     : Tri
+
+
+[13]
+    Name       : zeta_em_e2e.ap_flags_clear:precondition1
+    Expression : ap_flags_clear_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 439
+
+    Result     : undetermined
+    Bound      : 175 - 
+    Time       : 211.285 s
+    Engine     : AM
+
+
+[14]
+    Name       : zeta_em_e2e.ap_result_normalized
+    Expression : ap_result_normalized
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 443
+
+    Result     : undetermined
+    Bound      : 2319 - 
+    Time       : 297.870 s
+    Engine     : Tri
+
+
+[15]
+    Name       : zeta_em_e2e.ap_result_normalized:precondition1
+    Expression : ap_result_normalized_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 443
+
+    Result     : undetermined
+    Bound      : 175 - 
+    Time       : 211.285 s
+    Engine     : AM
+
+
+[16]
+    Name       : zeta_em_e2e.cp_result
+    Expression : cp_result
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 620
+
+    Result     : undetermined
+    Bound      : 175 - 
+    Time       : 211.285 s
+    Engine     : AM
+
+
+-------------------------------------------------------------------------------
