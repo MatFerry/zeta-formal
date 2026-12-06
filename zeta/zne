@@ -1,25 +1,287 @@
 
 
+
 ==============================================================
-SUMMARY
+DETAILED RESULTS
 ==============================================================
-    Total Tasks           : 1
-    Total Properties      : 24
-          assumptions     : 2                   
-           - approved     : 0                   ( 0.0% )
-           - temporary    : 2                   ( 100.0% )
-          assertions      : 9                   
-           - proven       : 3                   ( 33.3% )
-           - marked_proven: 0                   ( 0.0% )
-           - cex          : 2                   ( 22.2% )
-           - ar_cex       : 0                   ( 0.0% )
-           - undetermined : 4                   ( 44.4% )
-           - unprocessed  : 0                   ( 0.0% )
-           - error        : 0                   ( 0.0% )
-          covers          : 13                  
-           - unreachable  : 0                   ( 0.0% )
-           - covered      : 13                  ( 100.0% )
-           - ar_covered   : 0                   ( 0.0% )
-           - undetermined : 0                   ( 0.0% )
-           - unprocessed  : 0                   ( 0.0% )
-           - error        : 0                   ( 0.0% )
+
+---[ <embedded> ]--------------------------------------------------------------
+[1]
+    Name       : zeta_em_e2e.a_legal_q16
+    Expression : a_legal_q16
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 255
+
+    Status     : temporary
+[2]
+    Name       : zeta_em_e2e.a_legal_q16:precondition1
+    Expression : a_legal_q16_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 255
+
+    Result     : covered
+    Bound      : 1
+    Time       : 12.882 s
+    Engine     : Bm
+
+
+[3]
+    Name       : zeta_em_e2e.a_input_box
+    Expression : a_input_box
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 258
+
+    Status     : temporary
+[4]
+    Name       : zeta_em_e2e.a_input_box:precondition1
+    Expression : a_input_box_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 258
+
+    Result     : covered
+    Bound      : 1
+    Time       : 12.882 s
+    Engine     : Bm
+
+
+[5]
+    Name       : zeta_em_e2e.ap_result_has_request
+    Expression : ap_result_has_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 2645.919 s
+    Engine     : AMcustom15
+
+
+[6]
+    Name       : zeta_em_e2e.ap_result_has_request:precondition1
+    Expression : ap_result_has_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
+
+    Result     : covered
+    Bound      : 145 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[7]
+    Name       : zeta_em_e2e.ap_rom_covers_request
+    Expression : ap_rom_covers_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 435
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[8]
+    Name       : zeta_em_e2e.ap_rom_covers_request:precondition1
+    Expression : ap_rom_covers_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 435
+
+    Result     : covered
+    Bound      : 1
+    Time       : 12.882 s
+    Engine     : Bm
+
+
+[9]
+    Name       : zeta_em_e2e.ap_flags_clear
+    Expression : ap_flags_clear
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 439
+
+    Result     : undetermined
+    Bound      : 632 - 
+    Time       : 6637.739 s
+    Engine     : Ncustom3
+
+
+[10]
+    Name       : zeta_em_e2e.ap_flags_clear:precondition1
+    Expression : ap_flags_clear_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 439
+
+    Result     : covered
+    Bound      : 145 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[11]
+    Name       : zeta_em_e2e.ap_result_normalized
+    Expression : ap_result_normalized
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 443
+
+    Result     : undetermined
+    Bound      : 634 - 
+    Time       : 4149.560 s
+    Engine     : Ncustom3
+
+
+[12]
+    Name       : zeta_em_e2e.ap_result_normalized:precondition1
+    Expression : ap_result_normalized_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 443
+
+    Result     : covered
+    Bound      : 145 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[13]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_request_legal
+    Expression : offline_certificate.ap_offline_request_legal
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 508
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[14]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_request_legal:precondition1
+    Expression : offline_certificate.ap_offline_request_legal_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 508
+
+    Result     : covered
+    Bound      : 1
+    Time       : 12.882 s
+    Engine     : Bm
+
+
+[15]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_single_result
+    Expression : offline_certificate.ap_offline_single_result
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 512
+
+    Result     : undetermined
+    Bound      : 731 - 
+    Time       : 3202.681 s
+    Engine     : Ncustom3
+
+
+[16]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_single_result:precondition1
+    Expression : offline_certificate.ap_offline_single_result_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 512
+
+    Result     : covered
+    Bound      : 145 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[17]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_completes
+    Expression : offline_certificate.ap_offline_completes
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 515
+
+    Result     : undetermined
+    Bound      : 9521 - 
+    Time       : 423.538 s
+    Engine     : K
+
+
+[18]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_completes:precondition1
+    Expression : offline_certificate.ap_offline_completes_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 515
+
+    Result     : covered
+    Bound      : 1
+    Time       : 1.427 s
+    Engine     : Bm
+
+
+[19]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_rtl_enclosure
+    Expression : offline_certificate.ap_offline_rtl_enclosure
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 517
+
+    Result     : cex
+    Bound      : 357 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[20]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_rtl_enclosure:precondition1
+    Expression : offline_certificate.ap_offline_rtl_enclosure_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 517
+
+    Result     : covered
+    Bound      : 145 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[21]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_excludes_zero
+    Expression : offline_certificate.ap_offline_excludes_zero
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 522
+
+    Result     : cex
+    Bound      : 326 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[22]
+    Name       : zeta_em_e2e.offline_certificate.ap_offline_excludes_zero:precondition1
+    Expression : offline_certificate.ap_offline_excludes_zero_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 522
+
+    Result     : covered
+    Bound      : 145 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[23]
+    Name       : zeta_em_e2e.offline_certificate.cp_offline_result
+    Expression : offline_certificate.cp_offline_result
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 525
+
+    Result     : covered
+    Bound      : 285 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+[24]
+    Name       : zeta_em_e2e.cp_result
+    Expression : cp_result
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 620
+
+    Result     : covered
+    Bound      : 145 - 2282
+    Time       : 1775.453 s
+    Engine     : J
+
+
+-------------------------------------------------------------------------------
