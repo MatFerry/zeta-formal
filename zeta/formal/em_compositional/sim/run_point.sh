@@ -22,8 +22,12 @@
 # ZETA_CERT_RTL_LO/RTL_HI/ERROR (as in run_first_zero_neighbor.tcl) replays the
 # off-line certificate case: one request and the ap_offline_* assertions.
 # ZETA_SIM_VCD=<absolute path> dumps every signal to that VCD (trace_snapshot.py).
+# ZETA_EM_M=<1..50> sets the number of Bernoulli terms (default 50); the golden
+# words and trace_replay.py assume 50, so ZETA_EXPECT_* and ZETA_BOX_EXPECT_*
+# need 50. trace_snapshot.py records M from the VCD (snapshot files at M != 50
+# are named first_zero_neighbor_m<M>_d<D>.sv).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,25p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,27p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -139,6 +143,20 @@ if [[ -n ${ZETA_SIM_VCD:-} ]]; then
     trace_tag=_vcd_$(printf "%s" "$ZETA_SIM_VCD" | cksum | cut -d" " -f1)
 fi
 
+em_m=${ZETA_EM_M:-50}
+if [[ ! $em_m =~ ^[1-9][0-9]?$ ]] || (( em_m > 50 )); then
+    printf 'ZETA_EM_M must be an integer from 1 to 50\n' >&2
+    exit 2
+fi
+em_m_tag=
+if (( em_m != 50 )); then
+    if [[ -n ${ZETA_EXPECT_RE:-}${ZETA_EXPECT_IM:-}${ZETA_BOX_EXPECT_RE:-}${ZETA_BOX_EXPECT_IM:-} ]]; then
+        printf 'The golden words were made with ZETA_EM_M=50; unset ZETA_EXPECT_* and ZETA_BOX_EXPECT_*\n' >&2
+        exit 2
+    fi
+    em_m_tag=_m$em_m
+fi
+
 for rom in entries_released inv_np2 bern; do
     if [[ ! -r sim_build/zeta_formal/$rom.mem ]]; then
         printf 'Missing %s. Run python3 formal/euler_maclaurin/gen_tables.py first.\n' "sim_build/zeta_formal/$rom.mem" >&2
@@ -151,13 +169,13 @@ build_root=${ZETA_SIM_BUILD:-$repo/sim_build/zeta_compositional}
 if [[ $build_root == *[[:space:]]* ]]; then build_root=${TMPDIR:-/tmp}/zeta_compositional_sim; fi
 if [[ $build_root == *[[:space:]]* ]]; then build_root=/tmp/zeta_compositional_sim; fi
 mkdir -p -- "$build_root"
-build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${trace_tag}
+build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${trace_tag}${em_m_tag}
 
 verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTITOP -O2 -j "${ZETA_SIM_JOBS:-4}" \
     "-DZETA_SIGMA_LO=32'h$sigma" "-DZETA_SIGMA_HI=32'h$sigma_hi" \
     "-DZETA_T_LO=32'h$t" "-DZETA_T_HI=32'h$t_hi" \
     ${box[@]+"${box[@]}"} ${cert[@]+"${cert[@]}"} ${trace[@]+"${trace[@]}"} \
-    "-DZETA_EPS_EXP=$eps_exp" "-DZETA_EPS_FROM_RE_ONEHALF_EXP=$sigma_eps_exp" \
+    "-DZETA_EPS_EXP=$eps_exp" "-DZETA_EPS_FROM_RE_ONEHALF_EXP=$sigma_eps_exp" "-DZETA_EM_M=$em_m" \
     ${expect[@]+"${expect[@]}"} \
     --top tb_point --Mdir "$build" -o sim \
     rtl/common/prim/lzc.sv rtl/common/prim/skid_buffer.sv rtl/arch/generic-sim/mul_tile.sv \

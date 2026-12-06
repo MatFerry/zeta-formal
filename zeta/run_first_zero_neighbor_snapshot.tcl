@@ -1,9 +1,9 @@
 # Source this file from zeta/ in the JasperGold Tcl console, like
-# run_first_zero_neighbor.tcl, to run the same off-line certificate point (at
-# M = 50 Bernoulli terms, which the snapshot files were made with) from
+# run_first_zero_neighbor.tcl, to run the same off-line certificate point from
 # a simulated state D cycles before the result instead of from reset.
 #
 #   set ::env(ZETA_SNAPSHOT_DEPTH) 200   ;# 20, 200 (default) or 2000
+#   set ::env(ZETA_EM_M) 2               ;# 50 (default) or 2: the M the state was simulated with
 #   source run_first_zero_neighbor_snapshot.tcl
 #
 # The states come from a Verilator run of the same point (run_point.sh with
@@ -20,11 +20,19 @@ apply {{zeta_root} {
     if {$depth ni {20 200 2000}} {
         error "ZETA_SNAPSHOT_DEPTH must be 20, 200 or 2000, got '$depth'"
     }
+    set em_m 50
+    if {[info exists ::env(ZETA_EM_M)] && $::env(ZETA_EM_M) ne ""} {
+        set em_m $::env(ZETA_EM_M)
+    }
+    if {$em_m ni {50 2}} {
+        error "ZETA_EM_M must be 50 or 2 here (the committed snapshots), got '$em_m'"
+    }
+    set tag [expr {$em_m == 50 ? "" : "_m$em_m"}]
     set point_config [list \
         ZETA_KIND e2e \
-        ZETA_JOB offline_cert_R_snap_d$depth \
-        ZETA_SNAPSHOT [file join $zeta_root formal em_compositional e2e snapshots first_zero_neighbor_d$depth.sv] \
-        ZETA_EM_M 50 \
+        ZETA_JOB offline_cert_R${tag}_snap_d$depth \
+        ZETA_SNAPSHOT [file join $zeta_root formal em_compositional e2e snapshots first_zero_neighbor${tag}_d$depth.sv] \
+        ZETA_EM_M $em_m \
         ZETA_CERTIFY_OFFLINE 1 \
         ZETA_SIGMA_LO 32'h00008001 \
         ZETA_SIGMA_HI 32'h00008001 \

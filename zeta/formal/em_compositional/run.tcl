@@ -246,7 +246,7 @@ switch -- $kind {
             lappend defines "+define+$name=$literal"
         }
         # ZETA_EM_M: Bernoulli correction terms, 1 to 50 (default 50). The
-        # golden words and the snapshot files were made with 50.
+        # golden words were made with 50; a snapshot file records its own M.
         set em_m [zeta_int_env ZETA_EM_M 50]
         if {$em_m < 1 || $em_m > 50} {
             error "ZETA_EM_M must be between 1 and 50, got '$em_m'"
@@ -446,12 +446,19 @@ if {$snapshot ne ""} {
     if {$kind ne "e2e"} {
         error "ZETA_SNAPSHOT applies to ZETA_KIND=e2e only"
     }
-    if {$em_m != 50} {
-        error "The snapshot files hold the state of an M = 50 run; ZETA_SNAPSHOT needs ZETA_EM_M=50"
-    }
     set snapshot [file normalize $snapshot]
     if {![file isfile $snapshot]} {
         error "Snapshot file does not exist: $snapshot"
+    }
+    # The header line "// ZETA_EM_M=<m>" says which M the state was simulated
+    # with; files from before that line was written were made with 50.
+    set snap_fh [open $snapshot r]
+    set snap_head [read $snap_fh 4096]
+    close $snap_fh
+    set snap_m 50
+    regexp -line {^// ZETA_EM_M=(\d+)$} $snap_head -> snap_m
+    if {$snap_m != $em_m} {
+        error "The snapshot holds the state of an M = $snap_m run; ZETA_SNAPSHOT needs ZETA_EM_M=$snap_m, got $em_m"
     }
     lappend extra_sources $snapshot
     set top zeta_em_e2e_snapshot
