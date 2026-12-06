@@ -2,6 +2,9 @@
 # run_first_zero_neighbor.tcl, to run the same off-line certificate point from
 # a simulated state D cycles before the result instead of from reset.
 #
+# Before the first run, also write the bound tables (ZETA_ROM_BIND):
+#   python3 formal/em_compositional/rom_bind.py   (after gen_tables.py)
+#
 #   set ::env(ZETA_SNAPSHOT_DEPTH) 200   ;# 20, 200 (default) or 2000
 #   set ::env(ZETA_EM_M) 2               ;# 50 (default) or 2: the M the state was simulated with
 #   source run_first_zero_neighbor_snapshot.tcl

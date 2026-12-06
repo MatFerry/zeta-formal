@@ -1,5 +1,7 @@
 # Copy into zeta/ and source this file in the JasperGold Tcl console.
 # Complete Euler–Maclaurin RTL and the three full ROMs must be present.
+# Before the first run, also write the bound tables (ZETA_ROM_BIND):
+#   python3 formal/em_compositional/rom_bind.py   (after gen_tables.py)
 # The exact analytic enclosure is in first-zero-neighbor/certificates.json.
 # em_m below is the number of Bernoulli terms, ZETA_EM_M. At 2 the result
 # arrives 2,668 cycles after the request instead of 8,908 (Verilator), 1.3e-8

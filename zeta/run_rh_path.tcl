@@ -1,5 +1,7 @@
 # Copy into zeta/ and source this file in the JasperGold Tcl console.
 # Complete Euler-Maclaurin RTL and the three full ROMs must be present.
+# Before the first run, also write the bound tables (ZETA_ROM_BIND):
+#   python3 formal/em_compositional/rom_bind.py   (after gen_tables.py)
 #
 # The RH path environment (ZETA_RH_PATH, the "RH path" block at the end of
 # formal/em_compositional/e2e/zeta_em_e2e.sv). The start point is free in a

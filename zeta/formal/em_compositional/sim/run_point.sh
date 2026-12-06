@@ -32,9 +32,11 @@
 # are named first_zero_neighbor_m<M>_d<D>.sv).
 # ZETA_ROM_BIND=1 builds the tables the way the formal runs do: the constants
 # of sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py),
-# bound into the design, instead of the initial $readmemh loads.
+# bound into the design, instead of the initial $readmemh loads. It checks
+# the md5 of each listed .mem file, as run.tcl does (ZETA_ROM_BIND_NO_MD5=1
+# skips that).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,35p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,37p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -208,6 +210,24 @@ case ${ZETA_ROM_BIND:-0} in
         if [[ ! -r sim_build/zeta_formal/rom_bind.sv ]]; then
             printf 'Missing sim_build/zeta_formal/rom_bind.sv. Run python3 formal/em_compositional/rom_bind.py first.\n' >&2
             exit 1
+        fi
+        # The same check as run.tcl: each .mem file listed in the header must
+        # be unchanged. ZETA_ROM_BIND_NO_MD5=1 skips it (for experiments).
+        if [[ ${ZETA_ROM_BIND_NO_MD5:-0} != 1 ]]; then
+            while read -r _ _ table _ table_md5 _; do
+                if command -v md5sum > /dev/null; then
+                    now_md5=$(md5sum "$table" | cut -d' ' -f1)
+                elif command -v md5 > /dev/null; then
+                    now_md5=$(md5 -q "$table")
+                else
+                    printf 'No md5sum or md5; set ZETA_ROM_BIND_NO_MD5=1 to skip the check\n' >&2
+                    exit 1
+                fi
+                if [[ $now_md5 != "$table_md5" ]]; then
+                    printf '%s has changed since rom_bind.sv was written. Rerun python3 formal/em_compositional/rom_bind.py.\n' "$table" >&2
+                    exit 1
+                fi
+            done < <(head -n 20 sim_build/zeta_formal/rom_bind.sv | grep '^// table ')
         fi
         rom_bind=(-DZETA_ROM_BIND=1)
         rom_bind_tag=_rombind

@@ -1,5 +1,8 @@
 # From zeta/ in the JasperGold Tcl console: source run_theorem_vcd.tcl
 #
+# Before the first run, also write the bound tables (ZETA_ROM_BIND):
+#   python3 formal/em_compositional/rom_bind.py   (after gen_tables.py)
+#
 # The off-line certificate point of run_first_zero_neighbor.tcl, started D
 # cycles before the result of a simulation VCD instead of at reset (D = 200
 # as generated). JasperGold's own reset simulation takes its model of the RTL
@@ -200,8 +203,12 @@ apply {{zeta_root} {
         close $out
 
         clear -all
-        analyze -sv12 -f formal/em_compositional/jg.f \
-            formal/em_compositional/e2e/zeta_em_e2e.sv run_theorem_vcd.sv
+        # The bound tables (ZETA_ROM_BIND, default 1): JasperGold on the farm
+        # read the initial $readmemh tables as zero.
+        source formal/em_compositional/rom_bind.tcl
+        set rom_bind_args [zeta_rom_bind_args]
+        analyze -sv12 {*}[lrange $rom_bind_args 0 0] -f formal/em_compositional/jg.f \
+            formal/em_compositional/e2e/zeta_em_e2e.sv run_theorem_vcd.sv {*}[lrange $rom_bind_args 1 1]
         elaborate -top run_theorem_vcd -disable_auto_bbox {*}$config(ZETA_ELABORATE_OPTIONS)
         clock clk
 

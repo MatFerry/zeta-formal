@@ -1,5 +1,7 @@
 # From zeta/ in the JasperGold Tcl console: source run_assume_theorem.tcl
 # The fixed request and the multiplier contracts are in run_assume_theorem.sv.
+# Before the first run, also write the bound tables (ZETA_ROM_BIND):
+#   python3 formal/em_compositional/rom_bind.py   (after gen_tables.py)
 apply {{zeta_root} {
     set settings {
         ZETA_PROOFGRID_TCL ""
@@ -38,8 +40,12 @@ apply {{zeta_root} {
         }
         file mkdir $results_dir
         clear -all
-        analyze -sv12 -f formal/em_compositional/jg.f \
-            formal/em_compositional/e2e/zeta_em_e2e.sv run_assume_theorem.sv
+        # The bound tables (ZETA_ROM_BIND, default 1): JasperGold on the farm
+        # read the initial $readmemh tables as zero.
+        source formal/em_compositional/rom_bind.tcl
+        set rom_bind_args [zeta_rom_bind_args]
+        analyze -sv12 {*}[lrange $rom_bind_args 0 0] -f formal/em_compositional/jg.f \
+            formal/em_compositional/e2e/zeta_em_e2e.sv run_assume_theorem.sv {*}[lrange $rom_bind_args 1 1]
         elaborate -top run_assume_theorem -disable_auto_bbox -bbox_m mul_tile \
             {*}$config(ZETA_ELABORATE_OPTIONS)
         clock clk

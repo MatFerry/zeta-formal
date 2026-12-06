@@ -1,5 +1,7 @@
 # Copy into zeta/ and source this file in the JasperGold Tcl console.
 # Complete Euler-Maclaurin RTL and the three full ROMs must be present.
+# Before the first run, also write the bound tables (ZETA_ROM_BIND):
+#   python3 formal/em_compositional/rom_bind.py   (after gen_tables.py)
 #
 # The RH property in SVA form, on the whole legal Q16.16 input domain
 # (sigma_raw 1..0xffff, t_raw 0..0x7fffffff, both free):
