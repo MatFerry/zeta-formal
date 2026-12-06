@@ -713,9 +713,15 @@ deep part can come from simulation and JasperGold starts close to the end.
    another file), after checking each Bernoulli handshake of the VCD against
    them. The harness loads that table with `$readmemh` in an `initial`
    block, which a formal tool need not honour. The other tables are not
-   pinned; they are read 240 or more cycles before the result (M = 2), or
-   thousands (M = 50), so the 2000-cycle start still relies on their
-   `initial` load. Snapshots 20, 200 and 2000 cycles before the result of the
+   pinned. `inv_np2_table` is read at the accept; at M = 2 `entries` is last
+   read 241 cycles before the result and the ROMs of `u_npow` (`exp_mpf`,
+   `cexp_turns`) 213 cycles before it, at M = 50 all of them 6,400 or more
+   cycles back. Of the committed snapshots only the M = 2 one 2000 cycles
+   back relies on their `initial` load. `run.tcl` refuses a snapshot whose
+   `bern.mem` md5 differs from the local `sim_build/zeta_formal/bern.mem`:
+   if JasperGold loaded that other file, the pins would contradict it and
+   every assertion would be proven vacuously, with `cp_snapshot_result`
+   unreachable. Snapshots 20, 200 and 2000 cycles before the result of the
    first-zero neighbour, at M = 50 and M = 2 (`_m2`), are committed under
    `e2e/snapshots/`.
 
@@ -733,7 +739,7 @@ one pinned register (`acc_r`) makes it fail in SymbiYosys. Before the
 `bern_table` rows were pinned, the M = 2 start 200 cycles before the result
 failed in JasperGold at the first result cycle (bound 201), while the
 20-cycle start, which reads no table, was proven. Both Bernoulli reads of
-that run fall in the last 200 cycles (156 and 26 cycles before the result).
+that run fall in the last 200 cycles (157 and 27 cycles before the result).
 Whether the pins close it has not been run.
 
 Rerun `sim/state_regs.py` (yosys with the slang plugin) after an RTL change:

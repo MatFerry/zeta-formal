@@ -16,9 +16,12 @@ wrapper, zeta_em_e2e_snapshot, around zeta_em_e2e:
     loaded by $readmemh in an initial block, which a formal tool need not
     honour; the 200-cycle start failed at the first result cycle without
     this. Each Bernoulli handshake in the VCD is checked against the file.
-    The other tables (entries, inv_np2_table, the ROMs of u_npow) are not
-    pinned: they are read only further back, so a start 240 or more cycles
-    before the result (d2000) still relies on their initial load;
+    The other tables are not pinned. In the first-zero runs inv_np2_table
+    is read at the accept, entries last 241 cycles before the result and
+    the ROMs of u_npow (exp_mpf, cexp_turns) last 213 cycles before it at
+    M = 2; at M = 50 all of them are read 6,400 or more cycles back. So of
+    the committed snapshots only the M = 2 one 2000 cycles back relies on
+    their initial load;
   - ap_snapshot_matches_sim asserts that the result equals the simulated
     words, and cp_snapshot_result covers it.
 

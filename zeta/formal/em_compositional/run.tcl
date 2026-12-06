@@ -514,6 +514,31 @@ if {$snapshot ne ""} {
     if {$snap_m != $em_m} {
         error "The snapshot holds the state of an M = $snap_m run; ZETA_SNAPSHOT needs ZETA_EM_M=$snap_m, got $em_m"
     }
+    # The snapshot pins bern_table to the bern.mem it was made from (header
+    # "bern_table rows ... from bern.mem (md5 <hex>)"). If JasperGold loads a
+    # different bern.mem here, the pins contradict the table in the first
+    # cycle and every assertion is proven vacuously (cp_snapshot_result is
+    # then unreachable), so refuse a known mismatch.
+    if {[regexp -line {^// bern_table rows .* \(md5 ([0-9a-f]{32})\)} $snap_head -> snap_bern_md5]} {
+        set bern_file sim_build/zeta_formal/bern.mem
+        if {![file isfile $bern_file]} {
+            puts "zeta: $bern_file is missing; the snapshot's bern_table pins supply the rows"
+        } else {
+            set bern_md5 ""
+            if {![catch {package require md5} message]} {
+                set bern_md5 [string tolower [md5::md5 -hex -file $bern_file]]
+            } elseif {![catch {exec md5sum $bern_file} message]} {
+                set bern_md5 [lindex $message 0]
+            } elseif {![catch {exec md5 -q $bern_file} message]} {
+                set bern_md5 [string trim $message]
+            }
+            if {$bern_md5 eq ""} {
+                puts "zeta: could not compute the md5 of $bern_file; check by hand that it is $snap_bern_md5"
+            } elseif {$bern_md5 ne $snap_bern_md5} {
+                error "$bern_file (md5 $bern_md5) is not the bern.mem the snapshot was made from (md5 $snap_bern_md5): its pins would contradict the table and make every assertion vacuous. Regenerate the table with formal/euler_maclaurin/gen_tables.py, or the snapshot with sim/trace_snapshot.py."
+            }
+        }
+    }
     lappend extra_sources $snapshot
     set top zeta_em_e2e_snapshot
     set reset_command {reset -expression {!snap_rst_n}}
