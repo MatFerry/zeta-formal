@@ -1,0 +1,78 @@
+ist of Registers: 36
+-----------------
+bern_count
+  Value at reset: 2'b0
+box_done
+  Value at reset: 1'b0
+box_requests
+  Value at reset: 3'b0
+box_results
+  Value at reset: 3'b0
+dut.add_go
+  Value at reset: 1'b0
+dut.mul_go
+  Value at reset: 1'b0
+dut.np_go
+  Value at reset: 1'b0
+dut.out_valid
+  Value at reset: 1'b0
+dut.state
+  Value at reset: 6'b0
+dut.u_add.out_valid
+  Value at reset: 1'b0
+dut.u_add.s1_valid
+  Value at reset: 1'b0
+dut.u_add.s2_valid
+  Value at reset: 1'b0
+dut.u_mul.out_valid
+  Value at reset: 1'b0
+dut.u_mul.u_mul.lvl[1][0][127:97]
+  Value at reset: 31'b0
+dut.u_mul.u_mul.lvl[1][1][31:0]
+  Value at reset: 32'b0
+dut.u_mul.u_mul.vpipe
+  Value at reset: 4'b0
+dut.u_npow.cexp_launch
+  Value at reset: 1'b0
+dut.u_npow.exp_launch
+  Value at reset: 1'b0
+dut.u_npow.mul_launch
+  Value at reset: 1'b0
+dut.u_npow.out_valid
+  Value at reset: 1'b0
+dut.u_npow.state
+  Value at reset: 4'b0
+dut.u_npow.u_cexp.out_valid
+  Value at reset: 1'b0
+dut.u_npow.u_cexp.state
+  Value at reset: 3'b0
+dut.u_npow.u_exp.out_valid
+  Value at reset: 1'b0
+dut.u_npow.u_exp.state
+  Value at reset: 3'b0
+dut.u_npow.u_mul.out_valid
+  Value at reset: 1'b0
+dut.u_npow.u_mul.u_mul.lvl[1][0][127:97]
+  Value at reset: 31'b0
+dut.u_npow.u_mul.u_mul.lvl[1][1][31:0]
+  Value at reset: 32'b0
+dut.u_npow.u_mul.u_mul.vpipe
+  Value at reset: 4'b0
+entry_count
+  Value at reset: 14'b0
+n_latched
+  Value at reset: 14'b0
+offline_certificate.age
+  Value at reset: 14'b0
+offline_certificate.completed
+  Value at reset: 1'b0
+offline_certificate.launched
+  Value at reset: 1'b0
+pending
+  Value at reset: 1'b0
+sigma_latched
+  Value at reset: 32'b0
+{bern_count 2'b0} {box_done 1'b0} {box_requests 3'b0} {box_results 3'b0} {dut.add_go 1'b0} {dut.mul_go 1'b0} {dut.np_go 1'b0} {dut.out_valid 1'b0} {dut.state 6'b0} {dut.u_add.out_valid 1'b0} {dut.u_add.s1_valid 1'b0} {dut.u_add.s2_valid 1'b0} {dut.u_mul.out_valid 1'b0} {{dut.u_mul.u_mul.lvl[1][0][127:97]} 31'b0} {{dut.u_mul.u_mul.lvl[1][1][31:0]} 32'b0} {dut.u_mul.u_mul.vpipe 4'b0} {dut.u_npow.cexp_launch 1'b0} {dut.u_npow.exp_launch 1'b0} {dut.u_npow.mul_launch 1'b0} {dut.u_npow.out_valid 1'b0} {dut.u_npow.state 4'b0} {dut.u_npow.u_cexp.out_valid 1'b0} {dut.u_npow.u_cexp.state 3'b0} {dut.u_npow.u_exp.out_valid 1'b0} {dut.u_npow.u_exp.state 3'b0} {dut.u_npow.u_mul.out_valid 1'b0} {{dut.u_npow.u_mul.u_mul.lvl[1][0][127:97]} 31'b0} {{dut.u_npow.u_mul.u_mul.lvl[1][1][31:0]} 32'b0} {dut.u_npow.u_mul.u_mul.vpipe 4'b0} {entry_count 14'b0} {n_latched 14'b0} {offline_certificate.age 14'b0} {offline_certificate.completed 1'b0} {offline_certificate.launched 1'b0} {pending 1'b0} {sigma_latched 32'b0}
+
+
+
