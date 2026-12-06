@@ -21,13 +21,17 @@
 # ZETA_CERTIFY_OFFLINE=1 with ZETA_CERT_COMPONENT, ZETA_CERT_NEGATIVE and
 # ZETA_CERT_RTL_LO/RTL_HI/ERROR (as in run_first_zero_neighbor.tcl) replays the
 # off-line certificate case: one request and the ap_offline_* assertions.
+# ZETA_RH_PATH=1 walks the Newton path of the harness from the point and prints
+# each request and the candidate it ends on. ZETA_PATH_STEPS (1 to 16, default
+# 4) bounds the moves; ZETA_PATH_CANDIDATE_T=<t_raw hex> enables
+# ap_path_one_candidate. It needs sigma_raw <= 0xfffe and ZETA_EPS_EXP <= -10.
 # ZETA_SIM_VCD=<absolute path> dumps every signal to that VCD (trace_snapshot.py).
 # ZETA_EM_M=<1..50> sets the number of Bernoulli terms (default 50); the golden
 # words and trace_replay.py assume 50, so ZETA_EXPECT_* and ZETA_BOX_EXPECT_*
 # need 50. trace_snapshot.py records M from the VCD (snapshot files at M != 50
 # are named first_zero_neighbor_m<M>_d<D>.sv).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,27p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,32p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -130,6 +134,42 @@ elif [[ ${ZETA_CERTIFY_OFFLINE:-0} != 0 ]]; then
     exit 2
 fi
 
+path=()
+path_tag=
+if [[ ${ZETA_RH_PATH:-0} == 1 ]]; then
+    if [[ -n ${ZETA_SIGN_BOX:-} || ${#expect[@]} != 0 || ${#cert[@]} != 0 ]]; then
+        printf 'ZETA_RH_PATH excludes ZETA_SIGN_BOX, ZETA_CERTIFY_OFFLINE and ZETA_EXPECT_RE/IM\n' >&2
+        exit 2
+    fi
+    path_steps=${ZETA_PATH_STEPS:-4}
+    if [[ ! $path_steps =~ ^[1-9][0-9]?$ ]] || (( path_steps > 16 )); then
+        printf 'ZETA_PATH_STEPS must be an integer from 1 to 16\n' >&2
+        exit 2
+    fi
+    if (( 16#$sigma > 0xfffe || eps_exp > -10 )); then
+        printf 'ZETA_RH_PATH needs sigma_raw <= 0xfffe and ZETA_EPS_EXP <= -10\n' >&2
+        exit 2
+    fi
+    path=(-DZETA_RH_PATH=1 "-DZETA_PATH_STEPS=$path_steps")
+    path_tag=_path$path_steps
+    if [[ -n ${ZETA_PATH_CANDIDATE_T:-} ]]; then
+        candidate=${ZETA_PATH_CANDIDATE_T#0x}
+        if [[ ! $candidate =~ ^[0-9a-fA-F]{1,8}$ ]] || (( 16#$candidate >= 0x80000000 )); then
+            printf 'ZETA_PATH_CANDIDATE_T must be a t_raw hexadecimal value below 0x80000000\n' >&2
+            exit 2
+        fi
+        printf -v candidate '%08x' "$((16#$candidate))"
+        path+=("-DZETA_PATH_CANDIDATE_T=32'h$candidate")
+        path_tag+=_$candidate
+    fi
+elif [[ ${ZETA_RH_PATH:-0} != 0 ]]; then
+    printf 'ZETA_RH_PATH must be 0 or 1\n' >&2
+    exit 2
+elif [[ -n ${ZETA_PATH_STEPS:-}${ZETA_PATH_CANDIDATE_T:-} ]]; then
+    printf 'ZETA_PATH_STEPS and ZETA_PATH_CANDIDATE_T need ZETA_RH_PATH=1\n' >&2
+    exit 2
+fi
+
 trace=()
 trace_tag=
 if [[ -n ${ZETA_SIM_VCD:-} ]]; then
@@ -169,12 +209,12 @@ build_root=${ZETA_SIM_BUILD:-$repo/sim_build/zeta_compositional}
 if [[ $build_root == *[[:space:]]* ]]; then build_root=${TMPDIR:-/tmp}/zeta_compositional_sim; fi
 if [[ $build_root == *[[:space:]]* ]]; then build_root=/tmp/zeta_compositional_sim; fi
 mkdir -p -- "$build_root"
-build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${trace_tag}${em_m_tag}
+build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${path_tag}${trace_tag}${em_m_tag}
 
 verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTITOP -O2 -j "${ZETA_SIM_JOBS:-4}" \
     "-DZETA_SIGMA_LO=32'h$sigma" "-DZETA_SIGMA_HI=32'h$sigma_hi" \
     "-DZETA_T_LO=32'h$t" "-DZETA_T_HI=32'h$t_hi" \
-    ${box[@]+"${box[@]}"} ${cert[@]+"${cert[@]}"} ${trace[@]+"${trace[@]}"} \
+    ${box[@]+"${box[@]}"} ${cert[@]+"${cert[@]}"} ${path[@]+"${path[@]}"} ${trace[@]+"${trace[@]}"} \
     "-DZETA_EPS_EXP=$eps_exp" "-DZETA_EPS_FROM_RE_ONEHALF_EXP=$sigma_eps_exp" "-DZETA_EM_M=$em_m" \
     ${expect[@]+"${expect[@]}"} \
     --top tb_point --Mdir "$build" -o sim \

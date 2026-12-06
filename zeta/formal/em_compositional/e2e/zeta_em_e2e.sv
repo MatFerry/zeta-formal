@@ -24,6 +24,13 @@
 //   - ZETA_CERTIFY_OFFLINE=1 evaluates one request from an off-line tile and
 //     checks a signed component enclosure and a strict magnitude margin over
 //     the certificate's analytic error bound.
+//   - ZETA_RH_PATH=1 walks a Newton path from a start point sampled once in
+//     the input box. Each step asks for zeta at the point and at the point one
+//     sigma step to the right; the difference stands in for zeta', and the
+//     path moves by the rounded quotient zeta/zeta'. It ends at the grid point
+//     the path stops on, the candidate. When the start is a counterexample of
+//     ap_small_implies_near_half (small result off the line), the candidate
+//     must be on the line. See the "RH path" block at the end of the module.
 `ifndef ZETA_SIGMA_LO
   `define ZETA_SIGMA_LO 32'h0000_0001
 `endif
@@ -65,6 +72,27 @@
 `endif
 `ifndef ZETA_CERT_ERROR
   `define ZETA_CERT_ERROR '0
+`endif
+`ifndef ZETA_RH_PATH
+  `define ZETA_RH_PATH 0
+`endif
+// ZETA_ASSUME_SYMMETRY=1 adds a_symmetry_functional_equation: requests are
+// confined to sigma >= 1/2 from t = 10 up. See the assumption for what it
+// rests on. Point and window runs only.
+`ifndef ZETA_ASSUME_SYMMETRY
+  `define ZETA_ASSUME_SYMMETRY 0
+`endif
+// Moves the path may make before it stops on the point it has reached.
+`ifndef ZETA_PATH_STEPS
+  `define ZETA_PATH_STEPS 4
+`endif
+// ZETA_PATH_CANDIDATE_T=32'h<t_raw>: the one height every path from the start
+// set must end on (ap_path_one_candidate). Unset, the candidate is only covered.
+`ifdef ZETA_PATH_CANDIDATE_T
+  `define ZETA_HAS_PATH_CANDIDATE 1
+`else
+  `define ZETA_HAS_PATH_CANDIDATE 0
+  `define ZETA_PATH_CANDIDATE_T '0
 `endif
 // Six packed words per component, request r in bits [87*r +: 87].
 `ifdef ZETA_BOX_EXPECT_RE
@@ -118,7 +146,12 @@ module zeta_em_e2e #(
     parameter int CERT_NEGATIVE = `ZETA_CERT_NEGATIVE,
     parameter logic [86:0] CERT_RTL_LO = `ZETA_CERT_RTL_LO,
     parameter logic [86:0] CERT_RTL_HI = `ZETA_CERT_RTL_HI,
-    parameter logic [86:0] CERT_ERROR = `ZETA_CERT_ERROR
+    parameter logic [86:0] CERT_ERROR = `ZETA_CERT_ERROR,
+    parameter bit ASSUME_SYMMETRY = `ZETA_ASSUME_SYMMETRY,
+    parameter bit RH_PATH = `ZETA_RH_PATH,
+    parameter int PATH_STEPS = `ZETA_PATH_STEPS,
+    parameter bit HAS_PATH_CANDIDATE = `ZETA_HAS_PATH_CANDIDATE,
+    parameter logic [31:0] PATH_CANDIDATE_T = `ZETA_PATH_CANDIDATE_T
 ) (
     input logic clk,
     input logic rst_n,
@@ -246,18 +279,47 @@ module zeta_em_e2e #(
   logic box_configured, box_result_matches, box_done;
   logic opposite_t_lo, opposite_t_hi, opposite_mid;
   logic offline_can_start;
+  // RH path bookkeeping: the point the path is on, whether the next request
+  // is the probe one sigma step to the right, and how the path ended.
+  logic [31:0] path_sigma, path_t;
+  logic path_configured, path_probe, path_can_start;
+  logic path_done, path_lost, path_converged;
+  logic [4:0] path_moves;
 
   assign start_valid = rst_n && start_ready && box_configured && offline_can_start &&
+                       path_can_start &&
                        (!BOX_MODE || box_requests < 3'(BOX_REQUESTS)) &&
                        (!SYMBOLIC_BOX || !pending || (out_valid && box_result_matches));
   assign accepted = start_valid && start_ready;
 
   a_legal_q16: assume property (@(posedge clk) disable iff (!rst_n)
-      !SYMBOLIC_BOX && accepted |->
+      !SYMBOLIC_BOX && !RH_PATH && accepted |->
           (sigma_raw > 32'd0 && sigma_raw < 32'd65536 && !t_raw[31]));
   a_input_box: assume property (@(posedge clk) disable iff (!rst_n)
-      !SYMBOLIC_BOX && accepted |->
+      !SYMBOLIC_BOX && !RH_PATH && accepted |->
           (sigma_raw >= SIGMA_LO && sigma_raw <= SIGMA_HI && t_raw >= T_LO && t_raw <= T_HI));
+
+  // Assume 1, the functional equation. It gives
+  //   |zeta(1 - sigma + i*t)| <= |zeta(sigma + i*t)|  for sigma < 1/2,
+  // from a height on (Spira proved it from t = 10; later papers lower the
+  // height, which is not needed here because the first zero is at t = 14.13).
+  // So a small result on the left has a result at least as small at its
+  // mirror point on the right, and the mirror of a grid point is a grid
+  // point. With this assumption ap_small_implies_near_half is checked on
+  // sigma >= 1/2 only, and on both halves below t = 10. It is a statement
+  // about exact zeta taken from the literature: nothing here proves it, and
+  // the RTL obeys it only up to its own error.
+  if (ASSUME_SYMMETRY) begin : symmetry
+    localparam logic [31:0] SYMMETRY_T_MIN = 32'h000a_0000;
+    if (BOX_MODE || CERTIFY_OFFLINE || RH_PATH) begin : symmetry_misuse
+      $error("ZETA_ASSUME_SYMMETRY applies to point and window runs only");
+    end
+    if (SIGMA_HI < SIGMA_HALF && T_LO >= SYMMETRY_T_MIN) begin : symmetry_empty
+      $error("ZETA_ASSUME_SYMMETRY excludes the whole input box: it lies left of the line at t >= 10");
+    end
+    a_symmetry_functional_equation: assume property (@(posedge clk) disable iff (!rst_n)
+        accepted |-> sigma_input >= SIGMA_HALF || t_input < SYMMETRY_T_MIN);
+  end
 
   // A fixed input is a constant so that its whole cone folds at elaboration.
   if (BOX_MODE) begin : box_inputs
@@ -340,6 +402,10 @@ module zeta_em_e2e #(
     assign sigma_input = box_requests >= 3'd4 ? sigma_mid :
                          box_requests[0] ? sigma_hi : sigma_lo;
     assign t_input = (box_requests >= 3'd4 ? box_requests[0] : box_requests[1]) ? t_hi : t_lo;
+  end else if (RH_PATH) begin : path_inputs
+    assign box_configured = path_configured;
+    assign sigma_input = path_probe ? path_sigma + 32'd1 : path_sigma;
+    assign t_input = path_t;
   end else begin : point_or_window
     assign box_configured = 1'b1;
     assign sigma_input = SIGMA_FIXED ? SIGMA_LO : sigma_raw;
@@ -425,7 +491,7 @@ module zeta_em_e2e #(
                                   bern_count == BERN_COUNT_W'(M);
   ap_result_has_request: assert property (@(posedge clk) disable iff (!rst_n)
       out_valid |-> result_matches_pending);
-  if (!SYMBOLIC_BOX && !CERTIFY_OFFLINE) begin : small_result
+  if (!SYMBOLIC_BOX && !CERTIFY_OFFLINE && !RH_PATH) begin : small_result
     ap_small_implies_near_half: assert property (@(posedge clk) disable iff (!rst_n)
         out_valid && below_eps |-> {1'b0, sigma_delta_raw} < SIGMA_EPS_RAW);
     cp_small_result: cover property (@(posedge clk) disable iff (!rst_n)
@@ -615,6 +681,272 @@ module zeta_em_e2e #(
     end
     cp_box_done: cover property (@(posedge clk) disable iff (!rst_n)
         box_done);
+  end
+
+  // ---- RH path -------------------------------------------------------------
+  // A start point that is a counterexample of ap_small_implies_near_half sits
+  // in a small disc around a zero. Near a zero zeta(s) ~ zeta'(rho) * (s - rho),
+  // so s - zeta(s)/zeta'(s) points at the zero from anywhere in the disc. With
+  // f = zeta(s) and g = zeta(s + one sigma step), g - f stands in for
+  // zeta' times the step, and the move in raw Q16.16 steps is f / (g - f):
+  //   (dx, dt) = round(f * conj(g - f) / |g - f|^2),  next = (sigma - dx, t - dt).
+  // The path stops where the move is zero (converged), on an exact zero result,
+  // or after PATH_STEPS moves, on the point it has reached: the candidate. It
+  // is lost when a result is too large for the fixed-point window below, the
+  // slope vanishes, a move exceeds the limit for its height, or it leaves the
+  // legal domain. This is a heuristic, not a proof step: f and g are truncated
+  // to 2^-PATH_FRAC and the slope is a one-step difference.
+  localparam int PATH_FRAC = 40;
+  localparam int PATH_W = 32;
+
+  // The largest trusted move: a quarter of the mean zero spacing,
+  // 65536 * (pi/2) / ln(t / (2*pi)) raw steps at the upper height of the band
+  // t is in, so it shrinks as t grows. Below t = 16 the value at 16 is used.
+  function automatic logic [31:0] path_step_limit(input logic [31:0] t);
+    if (t[30:16] < 15'd16) return 32'd110134;
+    if (t[30:16] < 15'd32) return 32'd63239;
+    if (t[30:16] < 15'd64) return 32'd44353;
+    if (t[30:16] < 15'd128) return 32'd34153;
+    if (t[30:16] < 15'd256) return 32'd27768;
+    if (t[30:16] < 15'd512) return 32'd23394;
+    if (t[30:16] < 15'd1024) return 32'd20210;
+    if (t[30:16] < 15'd2048) return 32'd17790;
+    if (t[30:16] < 15'd4096) return 32'd15887;
+    if (t[30:16] < 15'd8192) return 32'd14351;
+    if (t[30:16] < 15'd16384) return 32'd13087;
+    return 32'd12027;
+  endfunction
+
+  // {in range, signed value in units of 2^-PATH_FRAC}. A word is in range when
+  // it is finite and below 2^(PATH_W-1-PATH_FRAC) in magnitude; lower bits
+  // are truncated.
+  function automatic logic [PATH_W:0] path_fx(input logic [MPW-1:0] word);
+    int shift;
+    logic [WIDTH-1:0] magnitude;
+    logic signed [PATH_W-1:0] value;
+    if (word[SPECIAL_BIT]) return {1'b0, PATH_W'(0)};
+    if (word[ZERO_BIT] || word[WIDTH-1:0] == '0) return {1'b1, PATH_W'(0)};
+    if (int'($signed(word[WIDTH+:EXPW])) > PATH_W - 1 - PATH_FRAC) return {1'b0, PATH_W'(0)};
+    shift = WIDTH - PATH_FRAC - int'($signed(word[WIDTH+:EXPW]));
+    magnitude = shift >= WIDTH ? '0 : word[WIDTH-1:0] >> shift;
+    value = PATH_W'(magnitude);
+    return {1'b1, word[SIGN_BIT] ? -value : value};
+  endfunction
+
+  if (RH_PATH) begin : rh_path
+    // Two requests per step and one for the final point. The allowance per
+    // request follows the highest height the path can reach: PATH_STEPS moves
+    // of at most the largest step limit above the box (N grows with t).
+    localparam int PATH_REACH = PATH_STEPS * 110134;
+    localparam logic [31:0] PATH_T_TOP =
+        (T_HI > 32'h7fff_ffff - 32'(PATH_REACH)) ? 32'h7fff_ffff : T_HI + 32'(PATH_REACH);
+    localparam int PATH_CYCLE_LIMIT =
+        (2 * PATH_STEPS + 2) * (500 + 130 * M + 60 * int'(host_n(PATH_T_TOP)));
+    localparam int PATH_AGE_W = $clog2(PATH_CYCLE_LIMIT + 1);
+    localparam int QW = 2 * PATH_W + 8;
+    localparam logic signed [QW-1:0] Q_ZERO = '0;
+    localparam logic signed [QW-1:0] Q_ONE = QW'(1);
+
+    if (BOX_MODE || CERTIFY_OFFLINE || HAS_EXPECT || HAS_BOX_EXPECT ||
+        ENTRY_ROWS != N_MAX + 1) begin : path_misuse
+      $error("ZETA_RH_PATH requires the full entry table and no box, certificate or golden words");
+    end
+    if (SIGMA_LO < 32'd1 || SIGMA_HI > 32'h0000_fffe || SIGMA_LO > SIGMA_HI ||
+        T_LO > T_HI || T_HI[31]) begin : path_invalid_box
+      $error("ZETA_RH_PATH needs 1 <= SIGMA_LO <= SIGMA_HI <= 0xfffe and 0 <= T_LO <= T_HI < 2^31");
+    end
+    if (PATH_STEPS < 1 || PATH_STEPS > 16) begin : path_invalid_steps
+      $error("ZETA_PATH_STEPS must be between 1 and 16");
+    end
+    if (EPS_EXP > PATH_W - 2 - PATH_FRAC) begin : path_invalid_eps
+      $error("ZETA_RH_PATH needs ZETA_EPS_EXP <= -10, the fixed-point window of the path");
+    end
+
+    logic [PATH_AGE_W-1:0] path_age;
+    logic path_first, start_small;
+    logic [31:0] start_sigma, start_delta, path_delta;
+    logic signed [PATH_W-1:0] f_re, f_im, z_fx_re, z_fx_im;
+    logic z_ok_re, z_ok_im, z_ok;
+    logic signed [PATH_W:0] d_re, d_im;
+    logic signed [QW-1:0] num_re, num_im, den, den2, q_re, q_im, limit;
+    logic signed [33:0] next_sigma, next_t;
+    logic [2*PATH_W-1:0] start_mag2, cand_mag2, z_mag2;
+    logic step_zero, step_bad, start_cex;
+    // The last accepted request, kept apart from the driver's own signals.
+    logic req_seen, req_probe;
+    logic [31:0] req_sigma, req_t;
+    logic [5:0] req_count;
+
+    assign {z_ok_re, z_fx_re} = path_fx(z_re);
+    assign {z_ok_im, z_fx_im} = path_fx(z_im);
+    assign z_ok = z_ok_re && z_ok_im;
+    assign z_mag2 = (2*PATH_W)'(z_fx_re * z_fx_re) + (2*PATH_W)'(z_fx_im * z_fx_im);
+
+    // On the probe result z is g. q = f * conj(d) / |d|^2 with d = g - f,
+    // rounded to nearest, halves away from zero.
+    assign d_re = z_fx_re - f_re;
+    assign d_im = z_fx_im - f_im;
+    assign num_re = QW'(f_re) * QW'(d_re) + QW'(f_im) * QW'(d_im);
+    assign num_im = QW'(f_im) * QW'(d_re) - QW'(f_re) * QW'(d_im);
+    assign den = QW'(d_re) * QW'(d_re) + QW'(d_im) * QW'(d_im);
+    // Every operand is signed, so the division truncates toward zero; the
+    // divisor is forced to one where the slope vanishes (step_bad covers it).
+    assign den2 = den == Q_ZERO ? Q_ONE : den <<< 1;
+    assign q_re = ((num_re <<< 1) + (num_re < Q_ZERO ? -den : den)) / den2;
+    assign q_im = ((num_im <<< 1) + (num_im < Q_ZERO ? -den : den)) / den2;
+    assign limit = QW'(path_step_limit(path_t));
+    assign next_sigma = 34'(path_sigma) - 34'(q_re);
+    assign next_t = 34'(path_t) - 34'(q_im);
+    assign step_zero = q_re == Q_ZERO && q_im == Q_ZERO;
+    assign step_bad = !z_ok || den == Q_ZERO ||
+                      q_re > limit || q_re < -limit || q_im > limit || q_im < -limit ||
+                      next_sigma < 34'sd1 || next_sigma > 34'sd65534 ||
+                      next_t < 34'sd0 || next_t > 34'sh0_7fff_ffff;
+
+    assign path_can_start = path_configured && !path_done && !path_lost && !pending;
+
+    // The start point is free in the box on the first active clock only.
+    a_path_start: assume property (@(posedge clk) disable iff (!rst_n)
+        !path_configured |->
+            sigma_raw >= SIGMA_LO && sigma_raw <= SIGMA_HI && t_raw >= T_LO && t_raw <= T_HI);
+
+    always_ff @(posedge clk) begin
+      if (!rst_n) begin
+        path_configured <= 1'b0;
+        path_sigma <= '0;
+        path_t <= '0;
+        path_probe <= 1'b0;
+        path_moves <= '0;
+        path_done <= 1'b0;
+        path_lost <= 1'b0;
+        path_converged <= 1'b0;
+        path_first <= 1'b1;
+        start_small <= 1'b0;
+        start_sigma <= '0;
+        start_mag2 <= '0;
+        cand_mag2 <= '0;
+        f_re <= '0;
+        f_im <= '0;
+        path_age <= '0;
+        req_seen <= 1'b0;
+        req_probe <= 1'b0;
+        req_sigma <= '0;
+        req_t <= '0;
+        req_count <= '0;
+      end else begin
+        if (accepted) begin
+          req_seen <= 1'b1;
+          req_probe <= path_probe;
+          req_sigma <= sigma_input;
+          req_t <= t_input;
+          req_count <= req_count + 6'd1;
+        end
+        if (!path_configured) begin
+          path_configured <= 1'b1;
+          path_sigma <= SIGMA_FIXED ? SIGMA_LO : sigma_raw;
+          path_t <= T_FIXED ? T_LO : t_raw;
+          start_sigma <= SIGMA_FIXED ? SIGMA_LO : sigma_raw;
+        end
+        if (!path_done && !path_lost && path_age < PATH_AGE_W'(PATH_CYCLE_LIMIT)) begin
+          path_age <= path_age + 1'b1;
+        end
+        if (out_valid && pending && !path_done && !path_lost) begin
+          if (!path_probe) begin
+            // The result at the point the path is on.
+            path_first <= 1'b0;
+            if (path_first) begin
+              start_small <= below_eps;
+              start_mag2 <= z_mag2;
+            end
+            if (!z_ok) begin
+              path_lost <= 1'b1;
+            end else begin
+              f_re <= z_fx_re;
+              f_im <= z_fx_im;
+              cand_mag2 <= z_mag2;
+              if (z_fx_re == 0 && z_fx_im == 0) begin
+                path_done <= 1'b1;
+                path_converged <= 1'b1;
+              end else if (path_moves == 5'(PATH_STEPS)) begin
+                path_done <= 1'b1;
+              end else begin
+                path_probe <= 1'b1;
+              end
+            end
+          end else begin
+            // The probe result: move, or stop where the move is zero.
+            if (step_bad) begin
+              path_lost <= 1'b1;
+            end else if (step_zero) begin
+              path_done <= 1'b1;
+              path_converged <= 1'b1;
+            end else begin
+              path_sigma <= next_sigma[31:0];
+              path_t <= next_t[31:0];
+              path_moves <= path_moves + 5'd1;
+              path_probe <= 1'b0;
+            end
+          end
+        end
+      end
+    end
+
+    assign start_delta = start_sigma >= SIGMA_HALF ? start_sigma - SIGMA_HALF
+                                                   : SIGMA_HALF - start_sigma;
+    assign path_delta = path_sigma >= SIGMA_HALF ? path_sigma - SIGMA_HALF
+                                                 : SIGMA_HALF - path_sigma;
+    // The start is a counterexample of ap_small_implies_near_half.
+    assign start_cex = !path_first && start_small && {1'b0, start_delta} >= SIGMA_EPS_RAW;
+
+    // Every counterexample in the start set leads to a candidate on the line
+    // (within the same sigma tolerance as ap_small_implies_near_half).
+    ap_path_ends_on_line: assert property (@(posedge clk) disable iff (!rst_n)
+        path_done && start_cex |-> {1'b0, path_delta} < SIGMA_EPS_RAW);
+    // The heuristic does not give up on a counterexample.
+    ap_path_not_lost: assert property (@(posedge clk) disable iff (!rst_n)
+        start_cex |-> !path_lost);
+    // A path that moved ends on a smaller result than it started on.
+    ap_path_descends: assert property (@(posedge clk) disable iff (!rst_n)
+        path_done && path_moves != '0 |-> cand_mag2 < start_mag2);
+    if (HAS_PATH_CANDIDATE) begin : one_candidate
+      // The whole start set points at one candidate.
+      ap_path_one_candidate: assert property (@(posedge clk) disable iff (!rst_n)
+          path_done && start_cex |-> path_sigma == SIGMA_HALF && path_t == PATH_CANDIDATE_T);
+    end
+    // Against the last accepted request: a probe follows a point request and
+    // is one sigma step to its right at the same height, a point request
+    // follows a probe (or is the first, or the last one after PATH_STEPS
+    // moves), and there are at most 2 * PATH_STEPS + 1 requests.
+    ap_path_request_order: assert property (@(posedge clk) disable iff (!rst_n)
+        accepted |-> !pending && int'(req_count) < 2 * PATH_STEPS + 1 &&
+            (path_probe ? req_seen && !req_probe &&
+                          sigma_input == req_sigma + 32'd1 && t_input == req_t
+                        : !req_seen || req_probe));
+    ap_path_completes: assert property (@(posedge clk) disable iff (!rst_n)
+        !path_done && !path_lost |-> path_age < PATH_AGE_W'(PATH_CYCLE_LIMIT));
+
+    cp_path_start_cex: cover property (@(posedge clk) disable iff (!rst_n)
+        start_cex);
+    cp_path_done: cover property (@(posedge clk) disable iff (!rst_n)
+        path_done);
+    cp_path_converged: cover property (@(posedge clk) disable iff (!rst_n)
+        path_done && path_converged);
+    cp_path_moved: cover property (@(posedge clk) disable iff (!rst_n)
+        path_done && path_moves != '0);
+    cp_path_cex_on_line: cover property (@(posedge clk) disable iff (!rst_n)
+        path_done && start_cex && path_sigma == SIGMA_HALF);
+    cp_path_lost: cover property (@(posedge clk) disable iff (!rst_n)
+        path_lost);
+  end else begin : no_rh_path
+    assign path_can_start = 1'b1;
+    assign path_configured = 1'b1;
+    assign path_probe = 1'b0;
+    assign path_done = 1'b0;
+    assign path_lost = 1'b0;
+    assign path_converged = 1'b0;
+    assign path_moves = '0;
+    assign path_sigma = '0;
+    assign path_t = '0;
   end
 
   cp_result: cover property (@(posedge clk) disable iff (!rst_n)

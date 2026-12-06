@@ -14,6 +14,12 @@
 # still has counterexamples next to the zero pair at t = 7005.063/7005.101.
 # See "End to end" in formal/em_compositional/README.md.
 #
+# symmetry = 1 adds the assumption a_symmetry_functional_equation (assume 1):
+# requests are confined to sigma >= 1/2 from t = 10 up, which halves the input
+# space. It rests on the functional equation, |zeta| at the mirror point
+# 1 - sigma being no larger for sigma < 1/2; nothing here proves it. Set it to
+# 0 to check both halves.
+#
 # em_m is the number of Bernoulli terms, ZETA_EM_M. Keep 50 for the whole
 # domain: the M = 2 error was measured at the first zero only. A request takes
 # up to 10,888+ cycles, so expect a bounded result, not an unbounded proof.
@@ -21,12 +27,14 @@ apply {{zeta_root} {
     set em_m 50
     set eps_exp -16
     set eps1_exp -16
+    set symmetry 1
     set point_config [list \
         ZETA_KIND e2e \
         ZETA_JOB [expr {$em_m == 50 ? "rh" : "rh_m$em_m"}] \
         ZETA_EM_M $em_m \
         ZETA_EPS_EXP $eps_exp \
         ZETA_EPS_FROM_RE_ONEHALF_EXP $eps1_exp \
+        ZETA_ASSUME_SYMMETRY $symmetry \
         ZETA_CERTIFY_OFFLINE 0 \
         ZETA_SIGN_BOX 0 \
         ZETA_SYMBOLIC_BOX 0 \

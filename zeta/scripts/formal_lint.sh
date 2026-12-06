@@ -82,6 +82,25 @@ check "e2e off-line certificate" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 \
     "-DZETA_CERT_RTL_HI=87'h0000018000000000000000" \
     "-DZETA_CERT_ERROR=87'h0000008000000000000000" \
     "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e off-line certificate M=2" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 -DZETA_EM_M=2 \
+    "-DZETA_SIGMA_LO=32'h00007fff" "-DZETA_SIGMA_HI=32'h00007fff" \
+    "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \
+    "-DZETA_CERT_RTL_LO=87'h0000018000000000000000" \
+    "-DZETA_CERT_RTL_HI=87'h0000018000000000000000" \
+    "-DZETA_CERT_ERROR=87'h0000008000000000000000" \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e symmetry assume" zeta_em_e2e -DZETA_ASSUME_SYMMETRY=1 \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e RH path box" zeta_em_e2e -DZETA_RH_PATH=1 -DZETA_PATH_STEPS=1 -DZETA_EM_M=2 \
+    -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
+    "-DZETA_PATH_CANDIDATE_T=32'h000e227d" \
+    "-DZETA_SIGMA_LO=32'h00007ff8" "-DZETA_SIGMA_HI=32'h00008008" \
+    "-DZETA_T_LO=32'h000e2275" "-DZETA_T_HI=32'h000e2285" \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e RH path point" zeta_em_e2e -DZETA_RH_PATH=1 \
+    "-DZETA_SIGMA_LO=32'h00008001" "-DZETA_SIGMA_HI=32'h00008001" \
+    "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
 gram_rtl=(rtl/common/prim/lzc.sv rtl/arch/generic-sim/mul_tile.sv rtl/common/mp/limb_mul.sv rtl/common/mp/limb_shift.sv rtl/common/mp/limb_addsub.sv rtl/common/mp/mpf_mul.sv rtl/common/mp/mpf_add.sv rtl/common/mp/mpf_recip.sv rtl/common/fx/fx_mul_mod1.sv rtl/common/fn/log_mpf.sv rtl/common/fn/exp_mpf.sv rtl/common/fn/cexp_turns.sv rtl/common/fn/cexp_pipe.sv rtl/common/fn/theta_turns.sv rtl/common/zeta/rs_power_sum.sv rtl/common/zeta/rs_z_unit.sv)
 check "gram" zeta_z_gram "${gram_rtl[@]}" $comp/gram/zeta_z_gram.sv
 check "dataflow" em_dataflow_top "${rtl[@]}" $comp/dataflow/em_dataflow.sv

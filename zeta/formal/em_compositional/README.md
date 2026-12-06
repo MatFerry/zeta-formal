@@ -170,6 +170,9 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_MANIFEST_DIR` | Optional directory containing the suite's `jobs.tsv` and `expected.tsv` |
 | `ZETA_PROOFGRID_TCL` | Site ProofGrid Tcl, sourced before each proof |
 | `ZETA_PROVE_TIME_LIMIT` | Optional time limit passed to `prove` |
+| `ZETA_EM_M` | Kind `e2e`: Bernoulli correction terms, 1 to 50 (default 50), the first M rows of `bern.mem`. N keeps the M = 50 rule. The golden words assume 50, so `ZETA_EXPECT_*` and `ZETA_BOX_EXPECT_*` refuse other values; a snapshot file records its own M and `ZETA_SNAPSHOT` must match it. At the first-zero neighbour, M = 2 is 1.3e-8 from the M = 50 result (Verilator). |
+| `ZETA_RH_PATH`, `ZETA_PATH_STEPS`, `ZETA_PATH_CANDIDATE_T` | Kind `e2e`: the Newton path from a start point in the input box to a candidate grid point (see "RH path"). `ZETA_PATH_STEPS` is the number of moves, 1 to 16 (default 4); `ZETA_PATH_CANDIDATE_T=32'h<t_raw>` enables `ap_path_one_candidate`. Needs `ZETA_SIGMA_HI <= 32'h0000fffe` and `ZETA_EPS_EXP <= -10`, the full entry table and no other mode. |
+| `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
 | `ZETA_ELABORATE_OPTIONS` | Extra `elaborate` options |
 | `ZETA_CTRL_N_BOUND`, `ZETA_CTRL_M_BOUND` | Optional count bounds for `ctrl` |
@@ -193,7 +196,12 @@ bounds, `ZETA_MAG_ASSUME_NORMALIZED`, the box bounds, `ZETA_ENTRY_ROWS`,
 both epsilon exponents, `ZETA_EXPECT_RE/IM`, and the box and certificate settings for
 every case. Values of
 these exported in the shell are ignored during the suite. Change them with
-the `gen_jobs.py` options. The other variables apply to every case.
+the `gen_jobs.py` options. `ZETA_EM_M`, `ZETA_RH_PATH`, `ZETA_PATH_STEPS`,
+`ZETA_PATH_CANDIDATE_T` and `ZETA_ASSUME_SYMMETRY` are cleared in the same
+way, and `gen_jobs.py` emits none of them: suite cases run at M = 50 without
+the path mode or the symmetry assumption unless a hand-written `jobs.tsv`
+line sets them. Use `run.tcl`, `run_rh.tcl` or `run_rh_path.tcl` for a single
+case with those settings. The other variables apply to every case.
 
 ## Reading the results
 
@@ -489,6 +497,65 @@ function. For the exact zeta function on the critical line, the complex dot
 product also contains the cosine of the Hardy phase difference. Connecting
 the packed result to a sign change requires a positive phase cosine and a
 bound on numerical error that preserves the sign.
+
+## RH path
+
+`ap_small_implies_near_half` is the RH property in SVA form: a result with
+`abs(zeta) < 2**ZETA_EPS_EXP` implies sigma within
+`2**ZETA_EPS_FROM_RE_ONEHALF_EXP` of one half. Its counterexamples are the
+off-line grid points inside a small disc around a zero, of radius
+`eps / abs(zeta'(rho))`. `ZETA_RH_PATH=1` is an environment that takes such a
+point and walks to the grid point next to the zero, the candidate, so that a
+set of counterexamples collapses to one candidate per zero.
+
+The start point is sampled once, free in the input box. Each step makes two
+requests, at the point (result `f`) and one sigma step to the right (result
+`g`). Near a zero `zeta(s) ~ zeta'(rho) * (s - rho)`, so `g - f` stands in
+for `zeta'` times one step and the move in raw steps is the rounded quotient
+`f / (g - f)`: `next = (sigma - dx, t - dt)`. The path stops where the move
+is zero (`path_converged`), on an exact zero result, or after
+`ZETA_PATH_STEPS` moves on the point it has reached. It is given up
+(`path_lost`) when a result is at or above `2**-9` in a component, the
+difference is zero, a move exceeds a quarter of the mean zero spacing
+`2*pi / ln(t / (2*pi))` at its height, or it would leave the legal domain.
+
+| Property | Meaning |
+| --- | --- |
+| `ap_path_ends_on_line` | A start that is a counterexample of `ap_small_implies_near_half` ends within the sigma tolerance of the line |
+| `ap_path_one_candidate` | With `ZETA_PATH_CANDIDATE_T`: such a start ends on sigma one half at that height |
+| `ap_path_not_lost` | The path is not given up from such a start |
+| `ap_path_descends` | A path that moved ends on a smaller `abs(zeta)` (both truncated to `2**-40`) than it started on |
+| `ap_path_request_order`, `ap_path_completes` | Checked against the last accepted request: a probe follows a point request one sigma step to its right, a point request follows a probe, and there are at most `2 * ZETA_PATH_STEPS + 1` requests; the path finishes within a cycle allowance sized from the highest height it can reach |
+| `cp_path_start_cex`, `cp_path_cex_on_line`, `cp_path_done`, `cp_path_converged`, `cp_path_moved`, `cp_path_lost` | Reachability of each outcome |
+
+This is a heuristic, and its failures are first of all failures of the
+heuristic. The slope is a one-step difference of results truncated to
+`2**-40`, the move limit and the epsilon chosen for a height are rules of
+thumb, and between two close zeros the slope is small and a move can jump to
+the wrong one. One move is a first-order step, so with `ZETA_PATH_STEPS=1` a
+path can also stop one step off the candidate where `zeta''/zeta'` is large
+or the start is far; further moves correct that. The assertions about a
+counterexample start hold trivially when the box holds none, so read them
+with `cp_path_start_cex`. A candidate on the line is a place to look, not a zero: it
+still needs the sign-change or certificate checks above.
+
+`run_rh_path.tcl` at the project root is the launcher. It takes a candidate
+height `t_cand`, builds the box around it, and sets the epsilon from the
+height (larger at larger `t`, where `abs(zeta')` at the zeros is larger). In
+Verilator, `ZETA_RH_PATH=1 formal/em_compositional/sim/run_point.sh
+<sigma_raw> <t_raw>` prints each request and the candidate:
+
+```sh
+ZETA_EM_M=2 ZETA_RH_PATH=1 ZETA_PATH_CANDIDATE_T=e227d \
+    formal/em_compositional/sim/run_point.sh 8001 e227d
+```
+
+Expected: requests at `(0x8001, 0xe227d)`, its probe `(0x8002, 0xe227d)`,
+`(0x8000, 0xe227d)` and its probe, then
+`PATH end done=1 converged=1 lost=0 moves=1 candidate sigma_raw=00008000 t_raw=000e227d`.
+A path needs two requests per move and one or two at the end, so from reset
+it is three to four transactions deep (about 8,000 to 10,700 cycles at the
+first zero with `ZETA_EM_M=2`).
 
 ## Finite-width interval exclusion
 

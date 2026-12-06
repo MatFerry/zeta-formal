@@ -131,14 +131,47 @@ switch -- $kind {
         set sign_box [zeta_int_env ZETA_SIGN_BOX 0]
         set symbolic_box [zeta_int_env ZETA_SYMBOLIC_BOX 0]
         set certify_offline [zeta_int_env ZETA_CERTIFY_OFFLINE 0]
+        set rh_path [zeta_int_env ZETA_RH_PATH 0]
         foreach {name value} [list ZETA_SIGN_BOX $sign_box ZETA_SYMBOLIC_BOX $symbolic_box \
-                                   ZETA_CERTIFY_OFFLINE $certify_offline] {
+                                   ZETA_CERTIFY_OFFLINE $certify_offline ZETA_RH_PATH $rh_path] {
             if {$value ni {0 1}} {
                 error "$name must be 0 or 1, got '$value'"
             }
         }
-        if {$sign_box + $symbolic_box + $certify_offline > 1} {
-            error "Select only one of ZETA_SIGN_BOX, ZETA_SYMBOLIC_BOX, and ZETA_CERTIFY_OFFLINE"
+        if {$sign_box + $symbolic_box + $certify_offline + $rh_path > 1} {
+            error "Select only one of ZETA_SIGN_BOX, ZETA_SYMBOLIC_BOX, ZETA_CERTIFY_OFFLINE, and ZETA_RH_PATH"
+        }
+        # ZETA_RH_PATH=1: a Newton path from a start point in the input box to
+        # a candidate grid point (the "RH path" block of e2e/zeta_em_e2e.sv).
+        # ZETA_PATH_STEPS (1 to 16, default 4) bounds the moves, and
+        # ZETA_PATH_CANDIDATE_T=32'h<t_raw> names the one height every
+        # counterexample in the box must end on.
+        if {$rh_path} {
+            foreach name {
+                ZETA_ENTRY_ROWS ZETA_EXPECT_RE ZETA_EXPECT_IM ZETA_BOX_EXPECT_RE ZETA_BOX_EXPECT_IM
+            } {
+                if {[zeta_env $name ""] ne ""} {
+                    error "$name cannot be set with ZETA_RH_PATH=1"
+                }
+            }
+            set path_steps [zeta_int_env ZETA_PATH_STEPS 4]
+            if {$path_steps < 1 || $path_steps > 16} {
+                error "ZETA_PATH_STEPS must be between 1 and 16, got '$path_steps'"
+            }
+            lappend defines +define+ZETA_RH_PATH=1 +define+ZETA_PATH_STEPS=$path_steps
+            set path_candidate [zeta_env ZETA_PATH_CANDIDATE_T ""]
+            if {$path_candidate ne ""} {
+                if {[zeta_hex_value ZETA_PATH_CANDIDATE_T $path_candidate 32] > 2147483647} {
+                    error "ZETA_PATH_CANDIDATE_T must be a legal t_raw, below 2^31"
+                }
+                lappend defines "+define+ZETA_PATH_CANDIDATE_T=$path_candidate"
+            }
+        } else {
+            foreach name {ZETA_PATH_STEPS ZETA_PATH_CANDIDATE_T} {
+                if {[zeta_env $name ""] ne ""} {
+                    error "$name needs ZETA_RH_PATH=1"
+                }
+            }
         }
         if {$symbolic_box} {
             foreach name {
@@ -186,6 +219,18 @@ switch -- $kind {
             }
             lappend defines "+define+$name=$literal"
         }
+        # ZETA_ASSUME_SYMMETRY=1: the functional-equation assumption of the
+        # harness, sigma >= 1/2 from t = 10 up. Point and window runs only.
+        set assume_symmetry [zeta_int_env ZETA_ASSUME_SYMMETRY 0]
+        if {$assume_symmetry ni {0 1}} {
+            error "ZETA_ASSUME_SYMMETRY must be 0 or 1, got '$assume_symmetry'"
+        }
+        if {$assume_symmetry} {
+            if {$sign_box + $symbolic_box + $certify_offline + $rh_path > 0} {
+                error "ZETA_ASSUME_SYMMETRY applies to point and window runs only"
+            }
+            lappend defines +define+ZETA_ASSUME_SYMMETRY=1
+        }
         set eps_exp [zeta_int_env ZETA_EPS_EXP -16]
         lappend defines "+define+ZETA_EPS_EXP=$eps_exp"
         lappend defines "+define+ZETA_EPS_FROM_RE_ONEHALF_EXP=[zeta_int_env ZETA_EPS_FROM_RE_ONEHALF_EXP $eps_exp]"
@@ -214,6 +259,12 @@ switch -- $kind {
             if {$sigma_lo < 1 || $sigma_lo > $sigma_hi || $sigma_hi > 65535 ||
                 $t_lo > $t_hi || $t_hi > 2147483647} {
                 error "The input box must lie in the legal Q16.16 domain with ordered bounds"
+            }
+            if {$assume_symmetry && $sigma_hi < 32768 && $t_lo >= 655360} {
+                error "ZETA_ASSUME_SYMMETRY excludes the whole input box: it lies left of the line at t >= 10"
+            }
+            if {$rh_path && ($sigma_hi > 65534 || $eps_exp > -10)} {
+                error "ZETA_RH_PATH needs ZETA_SIGMA_HI <= 32'h0000fffe (the probe is one step right) and ZETA_EPS_EXP <= -10"
             }
         }
         if {$sign_box} {
@@ -445,6 +496,9 @@ set snapshot [zeta_env ZETA_SNAPSHOT ""]
 if {$snapshot ne ""} {
     if {$kind ne "e2e"} {
         error "ZETA_SNAPSHOT applies to ZETA_KIND=e2e only"
+    }
+    if {$rh_path} {
+        error "ZETA_SNAPSHOT holds one request's state; it cannot start a ZETA_RH_PATH run"
     }
     set snapshot [file normalize $snapshot]
     if {![file isfile $snapshot]} {
