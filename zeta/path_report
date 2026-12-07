@@ -1,0 +1,425 @@
+
+
+==============================================================
+DETAILED RESULTS
+==============================================================
+
+---[ <embedded> ]--------------------------------------------------------------
+[1]
+    Name       : zeta_em_e2e.a_legal_q16
+    Expression : a_legal_q16
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 295
+
+    Status     : temporary
+[2]
+    Name       : zeta_em_e2e.a_legal_q16:precondition1
+    Expression : a_legal_q16_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 295
+
+    Result     : unreachable
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[3]
+    Name       : zeta_em_e2e.a_input_box
+    Expression : a_input_box
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 298
+
+    Status     : temporary
+[4]
+    Name       : zeta_em_e2e.a_input_box:precondition1
+    Expression : a_input_box_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 298
+
+    Result     : unreachable
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[5]
+    Name       : zeta_em_e2e.tables_loaded.ap_inv_np2_loaded
+    Expression : tables_loaded.ap_inv_np2_loaded
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 463
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[6]
+    Name       : zeta_em_e2e.tables_loaded.ap_bern_loaded
+    Expression : tables_loaded.ap_bern_loaded
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 464
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[7]
+    Name       : zeta_em_e2e.tables_loaded.ap_entries_loaded
+    Expression : tables_loaded.ap_entries_loaded
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 465
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.000 s
+    Engine     : PRE
+
+
+[8]
+    Name       : zeta_em_e2e.ap_result_has_request
+    Expression : ap_result_has_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 535
+
+    Result     : undetermined
+    Bound      : 381 - 
+    Time       : 4241.700 s
+    Engine     : AMcustom4
+
+
+[9]
+    Name       : zeta_em_e2e.ap_result_has_request:precondition1
+    Expression : ap_result_has_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 535
+
+    Result     : covered
+    Bound      : 142 - 2670
+    Time       : 55.047 s
+    Engine     : J
+
+
+[10]
+    Name       : zeta_em_e2e.ap_rom_covers_request
+    Expression : ap_rom_covers_request
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 544
+
+    Result     : proven
+    Bound      : Infinite
+    Time       : 0.411 s
+    Engine     : N
+
+
+[11]
+    Name       : zeta_em_e2e.ap_rom_covers_request:precondition1
+    Expression : ap_rom_covers_request_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 544
+
+    Result     : covered
+    Bound      : 2
+    Time       : 3.800 s
+    Engine     : Bm
+
+
+[12]
+    Name       : zeta_em_e2e.ap_flags_clear
+    Expression : ap_flags_clear
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 548
+
+    Result     : undetermined
+    Bound      : 336 - 
+    Time       : 3427.019 s
+    Engine     : Bm
+
+
+[13]
+    Name       : zeta_em_e2e.ap_flags_clear:precondition1
+    Expression : ap_flags_clear_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 548
+
+    Result     : covered
+    Bound      : 142 - 2670
+    Time       : 55.047 s
+    Engine     : J
+
+
+[14]
+    Name       : zeta_em_e2e.ap_result_normalized
+    Expression : ap_result_normalized
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 552
+
+    Result     : undetermined
+    Bound      : 367 - 
+    Time       : 5766.382 s
+    Engine     : AMcustom5
+
+
+[15]
+    Name       : zeta_em_e2e.ap_result_normalized:precondition1
+    Expression : ap_result_normalized_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 552
+
+    Result     : covered
+    Bound      : 142 - 2670
+    Time       : 55.047 s
+    Engine     : J
+
+
+[16]
+    Name       : zeta_em_e2e.rh_path.a_path_start
+    Expression : rh_path.a_path_start
+    Type       : assume
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 852
+
+    Status     : temporary
+[17]
+    Name       : zeta_em_e2e.rh_path.a_path_start:precondition1
+    Expression : rh_path.a_path_start_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 852
+
+    Result     : covered
+    Bound      : 1
+    Time       : 3.685 s
+    Engine     : Bm
+
+
+[18]
+    Name       : zeta_em_e2e.rh_path.ap_path_ends_on_line
+    Expression : rh_path.ap_path_ends_on_line
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 946
+
+    Result     : undetermined
+    Bound      : 143 - 
+    Time       : 6785.704 s
+    Engine     : Bm
+
+
+[19]
+    Name       : zeta_em_e2e.rh_path.ap_path_ends_on_line:precondition1
+    Expression : rh_path.ap_path_ends_on_line_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 946
+
+    Result     : covered
+    Bound      : 142 - 8009
+    Time       : 192.097 s
+    Engine     : J
+
+
+[20]
+    Name       : zeta_em_e2e.rh_path.ap_path_not_lost
+    Expression : rh_path.ap_path_not_lost
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 949
+
+    Result     : undetermined
+    Bound      : 143 - 
+    Time       : 7187.773 s
+    Engine     : Bm
+
+
+[21]
+    Name       : zeta_em_e2e.rh_path.ap_path_not_lost:precondition1
+    Expression : rh_path.ap_path_not_lost_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 949
+
+    Result     : covered
+    Bound      : 142 - 2671
+    Time       : 62.589 s
+    Engine     : J
+
+
+[22]
+    Name       : zeta_em_e2e.rh_path.ap_path_descends
+    Expression : rh_path.ap_path_descends
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 952
+
+    Result     : undetermined
+    Bound      : 306 - 
+    Time       : 359.053 s
+    Engine     : Ncustom6
+
+
+[23]
+    Name       : zeta_em_e2e.rh_path.ap_path_descends:precondition1
+    Expression : rh_path.ap_path_descends_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 952
+
+    Result     : covered
+    Bound      : 142 - 8009
+    Time       : 142.560 s
+    Engine     : J
+
+
+[24]
+    Name       : zeta_em_e2e.rh_path.one_candidate.ap_path_one_candidate
+    Expression : rh_path.one_candidate.ap_path_one_candidate
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 956
+
+    Result     : undetermined
+    Bound      : 143 - 
+    Time       : 7187.774 s
+    Engine     : Bm
+
+
+[25]
+    Name       : zeta_em_e2e.rh_path.one_candidate.ap_path_one_candidate:precondition1
+    Expression : rh_path.one_candidate.ap_path_one_candidate_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 956
+
+    Result     : covered
+    Bound      : 142 - 8009
+    Time       : 192.097 s
+    Engine     : J
+
+
+[26]
+    Name       : zeta_em_e2e.rh_path.ap_path_request_order
+    Expression : rh_path.ap_path_request_order
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 963
+
+    Result     : undetermined
+    Bound      : 146 - 
+    Time       : 6921.342 s
+    Engine     : Bm
+
+
+[27]
+    Name       : zeta_em_e2e.rh_path.ap_path_request_order:precondition1
+    Expression : rh_path.ap_path_request_order_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 963
+
+    Result     : covered
+    Bound      : 2
+    Time       : 3.800 s
+    Engine     : Bm
+
+
+[28]
+    Name       : zeta_em_e2e.rh_path.ap_path_completes
+    Expression : rh_path.ap_path_completes
+    Type       : assert
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 968
+
+    Result     : undetermined
+    Bound      : 13361 - 
+    Time       : 754.181 s
+    Engine     : K
+
+
+[29]
+    Name       : zeta_em_e2e.rh_path.ap_path_completes:precondition1
+    Expression : rh_path.ap_path_completes_precondition1
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 968
+
+    Result     : covered
+    Bound      : 1
+    Time       : 3.763 s
+    Engine     : Bm
+
+
+[30]
+    Name       : zeta_em_e2e.rh_path.cp_path_start_cex
+    Expression : rh_path.cp_path_start_cex
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 971
+
+    Result     : covered
+    Bound      : 142 - 2671
+    Time       : 62.589 s
+    Engine     : J
+
+
+[31]
+    Name       : zeta_em_e2e.rh_path.cp_path_done
+    Expression : rh_path.cp_path_done
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 973
+
+    Result     : covered
+    Bound      : 142 - 8009
+    Time       : 142.560 s
+    Engine     : J
+
+
+[32]
+    Name       : zeta_em_e2e.rh_path.cp_path_converged
+    Expression : rh_path.cp_path_converged
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 975
+
+    Result     : undetermined
+    Bound      : 463 - 
+    Time       : 6161.182 s
+    Engine     : K
+
+
+[33]
+    Name       : zeta_em_e2e.rh_path.cp_path_moved
+    Expression : rh_path.cp_path_moved
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 977
+
+    Result     : covered
+    Bound      : 142 - 8009
+    Time       : 142.560 s
+    Engine     : J
+
+
+[34]
+    Name       : zeta_em_e2e.rh_path.cp_path_cex_on_line
+    Expression : rh_path.cp_path_cex_on_line
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 979
+
+    Result     : covered
+    Bound      : 142 - 8009
+    Time       : 192.097 s
+    Engine     : J
+
+
+[35]
+    Name       : zeta_em_e2e.rh_path.cp_path_lost
+    Expression : rh_path.cp_path_lost
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 981
+
+    Result     : undetermined
+    Bound      : 144 - 
+    Time       : 6878.883 s
+    Engine     : Bm
+
+
+[36]
+    Name       : zeta_em_e2e.cp_result
+    Expression : cp_result
+    Type       : cover
+    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 995
+
+    Result     : covered
+    Bound      : 142 - 2670
+    Time       : 55.047 s
+    Engine     : J
+
+
+-------------------------------------------------------------------------------
