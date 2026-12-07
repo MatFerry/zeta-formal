@@ -6,21 +6,22 @@ The e2e harness and two RTL units load their tables with $readmemh in an
 initial block. JasperGold runs on the farm read those tables as zero (the
 first-zero neighbour trace: inv_np2, ln 2 and the Bernoulli row all 0, and a
 result 2281 cycles after the request, which Verilator reproduces only with an
-all-zero entries table). This script turns the same .mem files into a file of
-constants and bound modules:
+all-zero entries table). This script turns the same .mem files into a file of constants and modules,
+each table a localparam array inside the module that drives it (no package):
 
-  - package zeta_rom_tables holds each table as a localparam array;
   - zeta_rom_e2e_tables drives entries, inv_np2_table and bern_table of
-    zeta_em_e2e;
+    zeta_em_e2e; the harness instantiates it itself under ZETA_ROM_BIND (a
+    bind into the top module had no effect in JasperGold: the three tables
+    still read as zero there, while the binds below worked);
   - zeta_rom_exp_consts drives consts of exp_mpf, and zeta_rom_cexp_tables
     drives tbl and econsts of cexp_turns, choosing the table by the ROM file
-    parameter of the instance;
-  - bind statements put one of each into every instance of those modules.
+    parameter of the instance; bind statements put one of each into every
+    instance of those two RTL modules.
 
 With +define+ZETA_ROM_BIND the initial blocks are left out, so each table has
-one driver, the bound module. run.tcl does both for ZETA_KIND=e2e (default
-ZETA_ROM_BIND=1) and checks the md5 of every source file against the header
-of the generated file. Run this after gen_tables.py, and again whenever a .mem
+one driver. run.tcl does both for ZETA_KIND=e2e (default ZETA_ROM_BIND=1) and
+checks the md5 of every source file against the header of the generated
+file. Run this after gen_tables.py, and again whenever a .mem
 file changes.
 """
 
@@ -69,7 +70,6 @@ def array(name: str, width: int, rows: list[int]) -> list[str]:
         comma = "," if index + 1 < len(rows) else ""
         lines.append(f"    {width}'h{value:0{digits}x}{comma}")
     lines.append("  };")
-    lines.append(f"  localparam int unsigned {name}_LEN = {len(rows)};")
     return lines
 
 
@@ -83,7 +83,7 @@ def main() -> int:
         "// Each line below names a source table, its md5 and its rows; run.tcl",
         "// refuses this file when a source has changed since.",
     ]
-    package = ["package zeta_rom_tables;"]
+    tables = {}
     for name, rel, width in TABLES:
         path = REPO / rel
         if not path.is_file():
@@ -91,12 +91,20 @@ def main() -> int:
         rows = read_rows(path, width)
         digest = hashlib.md5(path.read_bytes()).hexdigest()
         header.append(f"// table {rel} md5 {digest} rows {len(rows)}")
-        package += array(name, width, rows)
-    package.append("endpackage")
+        tables[name] = (width, rows)
 
-    body = r"""
-// The harness tables of zeta_em_e2e. entries may be a slice: its first
-// ENTRY_ROWS rows of the released table, as gen_jobs.py writes them.
+    def arrays(*names: str) -> str:
+        lines = []
+        for name in names:
+            width, rows = tables[name]
+            lines += array(name, width, rows)
+        return "\n".join(lines)
+
+    n = {name: len(rows) for name, (_, rows) in tables.items()}
+    body = f"""
+// The harness tables of zeta_em_e2e, instantiated by the harness itself under
+// ZETA_ROM_BIND. entries may be a slice: the first ENTRY_ROWS rows of the
+// released table, as gen_jobs.py writes them.
 module zeta_rom_e2e_tables #(
     parameter int unsigned ENTRY_ROWS = 1,
     parameter int unsigned INV_ROWS = 1,
@@ -107,9 +115,9 @@ module zeta_rom_e2e_tables #(
     output logic [MPW-1:0] inv_np2_table [0:INV_ROWS-1],
     output logic [MPW-1:0] bern_table [0:BERN_ROWS-1]
 );
-  import zeta_rom_tables::*;
-  if (ENTRY_ROWS > ENTRIES_RELEASED_LEN || INV_ROWS != INV_NP2_LEN ||
-      BERN_ROWS != BERN_LEN || MPW != 87) begin : bad_shape
+{arrays("ENTRIES_RELEASED", "INV_NP2", "BERN")}
+  if (ENTRY_ROWS > {n["ENTRIES_RELEASED"]} || INV_ROWS != {n["INV_NP2"]} ||
+      BERN_ROWS != {n["BERN"]} || MPW != 87) begin : bad_shape
     $error("zeta_rom_e2e_tables: the harness tables do not match the generated ones");
   end
   for (genvar i = 0; i < ENTRY_ROWS; i++) begin : entry_row
@@ -123,7 +131,7 @@ module zeta_rom_e2e_tables #(
   end
 endmodule
 
-// consts of exp_mpf, chosen by its CONSTS_ROM parameter.
+// consts of exp_mpf, chosen by its CONSTS_ROM parameter; bound below.
 module zeta_rom_exp_consts #(
     parameter int unsigned CONSTW = 96,
     parameter int unsigned ROWS = 24,
@@ -131,9 +139,9 @@ module zeta_rom_exp_consts #(
 ) (
     output logic signed [CONSTW-1:0] consts [0:ROWS-1]
 );
-  import zeta_rom_tables::*;
+{arrays("EXPLN_W64_EXP")}
   if (FILE == "rtl/common/fn/tables/expln_w64_exp.mem") begin : w64
-    if (CONSTW != 96 || ROWS != EXPLN_W64_EXP_LEN) begin : bad_shape
+    if (CONSTW != 96 || ROWS != {n["EXPLN_W64_EXP"]}) begin : bad_shape
       $error("zeta_rom_exp_consts: %0d rows of %0d bits do not match %s", ROWS, CONSTW, FILE);
     end
     for (genvar i = 0; i < ROWS; i++) begin : row
@@ -144,7 +152,8 @@ module zeta_rom_exp_consts #(
   end
 endmodule
 
-// tbl and econsts of cexp_turns, chosen by its CEXP_ROM and EXP_ROM parameters.
+// tbl and econsts of cexp_turns, chosen by its CEXP_ROM and EXP_ROM
+// parameters; bound below.
 module zeta_rom_cexp_tables #(
     parameter int unsigned CONSTW = 96,
     parameter int unsigned NTBL = 2049,
@@ -155,10 +164,10 @@ module zeta_rom_cexp_tables #(
     output logic signed [CONSTW-1:0] tbl [0:NTBL-1],
     output logic signed [CONSTW-1:0] econsts [0:CONST_LINES-1]
 );
-  import zeta_rom_tables::*;
+{arrays("CEXP_W64", "EXPLN_W64_EXP")}
   if (CEXP_FILE == "rtl/common/fn/tables/cexp_w64.mem" &&
       EXP_FILE == "rtl/common/fn/tables/expln_w64_exp.mem") begin : w64
-    if (CONSTW != 96 || NTBL != CEXP_W64_LEN || CONST_LINES != EXPLN_W64_EXP_LEN) begin : bad_shape
+    if (CONSTW != 96 || NTBL != {n["CEXP_W64"]} || CONST_LINES != {n["EXPLN_W64_EXP"]}) begin : bad_shape
       $error("zeta_rom_cexp_tables: the table shape does not match %s / %s", CEXP_FILE, EXP_FILE);
     end
     for (genvar i = 0; i < NTBL; i++) begin : tbl_row
@@ -172,9 +181,6 @@ module zeta_rom_cexp_tables #(
   end
 endmodule
 
-bind zeta_em_e2e zeta_rom_e2e_tables #(
-    .ENTRY_ROWS(ENTRY_ROWS), .INV_ROWS(N_MAX - N_MIN + 1), .BERN_ROWS(BERN_ROWS), .MPW(MPW)
-) u_zeta_rom (.entries(entries), .inv_np2_table(inv_np2_table), .bern_table(bern_table));
 bind exp_mpf zeta_rom_exp_consts #(
     .CONSTW(CONSTW), .ROWS(TERMS + 2), .FILE(CONSTS_ROM)
 ) u_zeta_rom (.consts(consts));
@@ -183,7 +189,7 @@ bind cexp_turns zeta_rom_cexp_tables #(
 ) u_zeta_rom (.tbl(tbl), .econsts(econsts));
 """
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(header + package) + "\n" + body)
+    args.out.write_text("\n".join(header) + "\n" + body)
     print(f"{len(TABLES)} tables -> {args.out}")
     return 0
 

@@ -173,7 +173,7 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_PROOFGRID_TCL` | Site ProofGrid Tcl, sourced before each proof |
 | `ZETA_PROVE_TIME_LIMIT` | Optional time limit passed to `prove` |
 | `ZETA_EM_M` | Kind `e2e`: Bernoulli correction terms, 1 to 50 (default 50), the first M rows of `bern.mem`. N keeps the M = 50 rule. The golden words assume 50, so `ZETA_EXPECT_*` and `ZETA_BOX_EXPECT_*` refuse other values; a snapshot file records its own M and `ZETA_SNAPSHOT` must match it. At the first-zero neighbour, M = 2 is 1.3e-8 from the M = 50 result (Verilator). |
-| `ZETA_ROM_BIND` | Kind `e2e`, default `1`: the tables (`entries`, `inv_np2_table`, `bern_table` of the harness, `consts` of `exp_mpf`, `tbl` and `econsts` of `cexp_turns`) come from the constants of `sim_build/zeta_formal/rom_bind.sv`, bound into the design, instead of the `initial $readmemh` loads (see "Tables in JasperGold"). Write that file with `python3 formal/em_compositional/rom_bind.py` after `gen_tables.py`; `run.tcl` (and `run_assume_theorem.tcl`, `run_theorem_vcd.tcl`, through `rom_bind.tcl`) refuses it when a listed `.mem` file has changed since, which needs tcllib `md5`, `md5sum` or `md5` (`ZETA_ROM_BIND_NO_MD5=1` skips the check). `0` restores the `$readmemh` loads. |
+| `ZETA_ROM_BIND` | Kind `e2e`, default `1`: the tables (`entries`, `inv_np2_table`, `bern_table` of the harness, `consts` of `exp_mpf`, `tbl` and `econsts` of `cexp_turns`) come from the constants of `sim_build/zeta_formal/rom_bind.sv` (a module the harness instantiates, and modules bound into the two RTL units) instead of the `initial $readmemh` loads (see "Tables in JasperGold"). Write that file with `python3 formal/em_compositional/rom_bind.py` after `gen_tables.py`; `run.tcl` (and `run_assume_theorem.tcl`, `run_theorem_vcd.tcl`, through `rom_bind.tcl`) refuses it when a listed `.mem` file has changed since, which needs tcllib `md5`, `md5sum` or `md5` (`ZETA_ROM_BIND_NO_MD5=1` skips the check). `0` restores the `$readmemh` loads. |
 | `ZETA_RH_PATH`, `ZETA_PATH_STEPS`, `ZETA_PATH_CANDIDATE_T` | Kind `e2e`: the Newton path from a start point in the input box to a candidate grid point (see "RH path"). `ZETA_PATH_STEPS` is the number of moves, 1 to 16 (default 4); `ZETA_PATH_CANDIDATE_T=32'h<t_raw>` enables `ap_path_one_candidate`. Needs `ZETA_SIGMA_HI <= 32'h0000fffe` and `ZETA_EPS_EXP <= -10`, the full entry table and no other mode. |
 | `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
@@ -223,23 +223,42 @@ JasperGold rerun with the bound tables. Whether JasperGold ignores the
 
 `ZETA_ROM_BIND=1`, the default for kind `e2e`, removes the dependence on
 either: `formal/em_compositional/rom_bind.py` writes the tables as
-`localparam` arrays in `sim_build/zeta_formal/rom_bind.sv`, with modules that
-drive the arrays and `bind` statements that put them into `zeta_em_e2e`,
-`exp_mpf` and `cexp_turns`. The define leaves the `initial` blocks out, so
-each table has one driver. `rom_bind.tcl` checks the file against the
-`.mem` files it lists and gives the `analyze` arguments; `run.tcl` (kind
-`e2e`, snapshots included), `run_assume_theorem.tcl` and
-`run_theorem_vcd.tcl` use it. The RTL is otherwise unchanged and simulation
-keeps the `$readmemh` loads unless `ZETA_ROM_BIND=1` is given to
-`sim/run_point.sh`.
+`localparam` arrays inside the modules that drive them, in
+`sim_build/zeta_formal/rom_bind.sv`. The harness instantiates
+`zeta_rom_e2e_tables` for its three tables; `bind` statements put
+`zeta_rom_exp_consts` and `zeta_rom_cexp_tables` into `exp_mpf` and
+`cexp_turns`. The define leaves the `initial` blocks out, so each table has
+one driver. `rom_bind.tcl` checks the file against the `.mem` files it lists
+and gives the `analyze` arguments; `run.tcl` (kind `e2e`, snapshots
+included), `run_assume_theorem.tcl` and `run_theorem_vcd.tcl` use it.
+
+The first version bound `zeta_rom_e2e_tables` into `zeta_em_e2e` as well. On
+the farm that bind had no effect: with `+define+ZETA_ROM_BIND=1` in the run,
+the three harness tables still read as zero in the trace of the failing
+`ap_offline_rtl_enclosure`, the result came at cycle 2282, and its words
+(`z_re = 87'h100009eacdc1be3841aaa7`, `z_im = 87'h10000bfe613a2f6cd79c9e`)
+are exactly the Verilator result with only the three harness tables zeroed.
+The binds into `exp_mpf` and `cexp_turns` did take effect. The log says
+nothing about the bind. Why JasperGold dropped it is not known; the
+harness now instantiates the module itself.
+
+`ap_tables_loaded` (block `tables_loaded`) asserts in every cycle that three
+rows the files hold as nonzero (`inv_np2_table[0]`, `bern_table[0]` and
+`entries[1]`, ln 2) read as nonzero, so empty harness tables now show as a
+failure at the first cycle instead of a wrong result thousands of cycles
+later. It does not look at the tables inside `exp_mpf` and `cexp_turns`.
+
+The RTL is otherwise unchanged, and simulation keeps the `$readmemh` loads
+unless `ZETA_ROM_BIND=1` is given to `sim/run_point.sh`.
 
 Checked locally: at the first-zero neighbour, `run_point.sh` with
 `ZETA_ROM_BIND=1` gives the same result and latency as the `$readmemh` build
 at M = 2 (2668 cycles) and M = 50 (8908), and the same result when every
 `.mem` file is zeroed after `rom_bind.sv` was written (with
-`ZETA_ROM_BIND_NO_MD5=1`), which shows the tables then come from the bound
-modules. Lint elaborates the bound tables for a point and for the M = 2
-snapshot. JasperGold has not run them. Other kinds that use `exp_mpf` or
+`ZETA_ROM_BIND_NO_MD5=1`), which shows the tables then come from the
+generated modules; with the zeroed files and the `$readmemh` build,
+`ap_tables_loaded` fails at the first cycle after reset. Lint elaborates
+the generated tables for a point and for the M = 2 snapshot. JasperGold has not run them. Other kinds that use `exp_mpf` or
 `cexp_turns` (`unit_npow`, `exp_mpf`, `gram`) still load their tables with
 `$readmemh`.
 

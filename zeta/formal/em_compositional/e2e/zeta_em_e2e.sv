@@ -416,17 +416,29 @@ module zeta_em_e2e #(
   logic [231:0] entries [0:ENTRY_ROWS-1];
   logic [MPW-1:0] inv_np2_table [0:N_MAX-N_MIN];
   logic [MPW-1:0] bern_table [0:BERN_ROWS-1];
-  // ZETA_ROM_BIND: the bound module zeta_rom_e2e_tables of
+  // ZETA_ROM_BIND: the module zeta_rom_e2e_tables of
   // sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py)
   // drives the three tables instead. JasperGold on the farm read the tables
-  // of these initial blocks as zero.
-`ifndef ZETA_ROM_BIND
+  // of these initial blocks as zero, and a bind of that module into this
+  // (top) module had no effect there, so it is instantiated here.
+`ifdef ZETA_ROM_BIND
+  zeta_rom_e2e_tables #(
+      .ENTRY_ROWS(ENTRY_ROWS), .INV_ROWS(N_MAX - N_MIN + 1), .BERN_ROWS(BERN_ROWS), .MPW(MPW)
+  ) u_zeta_rom (.entries(entries), .inv_np2_table(inv_np2_table), .bern_table(bern_table));
+`else
   initial begin
     $readmemh(`ZETA_ENTRIES_FILE, entries);
     $readmemh("sim_build/zeta_formal/inv_np2.mem", inv_np2_table);
     $readmemh("sim_build/zeta_formal/bern.mem", bern_table);
   end
 `endif
+  // The tables are constants with nonzero rows 0 (1/39^2, B_2/2!) and 1 of
+  // entries (ln 2). If a tool reads them as zero this fails at once, instead
+  // of a result computed from empty tables failing later.
+  if (ENTRY_ROWS > 1) begin : tables_loaded
+    ap_tables_loaded: assert property (@(posedge clk) disable iff (!rst_n)
+        inv_np2_table[0] != '0 && bern_table[0] != '0 && entries[1] != '0);
+  end
   assign {lnn_fx, lnn2pi} = entries[entry_index];
 
   // 1/(s-1) = (-a - i*b) * 2^16 / (a*a + b*b), in raw Q16.16 units.
