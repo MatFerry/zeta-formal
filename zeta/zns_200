@@ -1,6 +1,4 @@
 
-
-
 ==============================================================
 DETAILED RESULTS
 ==============================================================
@@ -1986,10 +1984,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : /home/ferrantm/fpga-zeta-516210a/zeta/formal/em_compositional/e2e/snapshots/first_zero_neighbor_m2_d200.sv, 589
 
-    Result     : undetermined
-    Bound      : 2653 - 
-    Time       : 27.290 s
-    Engine     : B
+    Result     : proven
+    Bound      : Infinite
+    Time       : 4952.821 s
+    Engine     : I
 
 
 [284]
@@ -2084,10 +2082,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 535
 
-    Result     : undetermined
-    Bound      : 2518 - 
-    Time       : 26.380 s
-    Engine     : B
+    Result     : proven
+    Bound      : Infinite
+    Time       : 110.666 s
+    Engine     : AM
 
 
 [293]
@@ -2132,10 +2130,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 548
 
-    Result     : undetermined
-    Bound      : 2705 - 
-    Time       : 26.347 s
-    Engine     : B
+    Result     : proven
+    Bound      : Infinite
+    Time       : 5424.094 s
+    Engine     : AMcustom4
 
 
 [297]
@@ -2156,10 +2154,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 552
 
-    Result     : undetermined
-    Bound      : 2591 - 
-    Time       : 26.339 s
-    Engine     : B
+    Result     : proven
+    Bound      : Infinite
+    Time       : 5858.932 s
+    Engine     : Hp
 
 
 [299]
@@ -2204,10 +2202,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 621
 
-    Result     : undetermined
-    Bound      : 2044 - 
-    Time       : 25.839 s
-    Engine     : B
+    Result     : proven
+    Bound      : Infinite
+    Time       : 119.991 s
+    Engine     : AM
 
 
 [303]
@@ -2228,10 +2226,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 624
 
-    Result     : undetermined
-    Bound      : 1122 - 
-    Time       : 30.559 s
-    Engine     : Bm
+    Result     : proven
+    Bound      : Infinite
+    Time       : 772.611 s
+    Engine     : Mpcustom2
 
 
 [305]
@@ -2252,10 +2250,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 626
 
-    Result     : undetermined
-    Bound      : 1122 - 
-    Time       : 30.559 s
-    Engine     : Bm
+    Result     : proven
+    Bound      : Infinite
+    Time       : 5858.932 s
+    Engine     : Hp
 
 
 [307]
@@ -2276,10 +2274,10 @@ DETAILED RESULTS
     Type       : assert
     Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 631
 
-    Result     : undetermined
-    Bound      : 1378 - 
-    Time       : 30.842 s
-    Engine     : Bm
+    Result     : proven
+    Bound      : Infinite
+    Time       : 5858.932 s
+    Engine     : Hp
 
 
 [309]
