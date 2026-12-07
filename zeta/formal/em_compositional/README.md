@@ -218,7 +218,8 @@ exactly 2281, and a zero result, when the `.mem` files are zeroed. The
 other from-reset runs so far (the full-domain `run_rh.tcl` run among them)
 probably ran with empty tables too, and the two failures of the first-zero
 neighbour run (zne) are probably due to them; neither is confirmed until a
-JasperGold rerun with the bound tables. Whether JasperGold ignores the
+JasperGold rerun in which the harness tables load (`ap_tables_loaded`
+holds). Whether JasperGold ignores the
 `initial` loads or does not find the files is not known.
 
 `ZETA_ROM_BIND=1`, the default for kind `e2e`, removes the dependence on
@@ -232,15 +233,21 @@ one driver. `rom_bind.tcl` checks the file against the `.mem` files it lists
 and gives the `analyze` arguments; `run.tcl` (kind `e2e`, snapshots
 included), `run_assume_theorem.tcl` and `run_theorem_vcd.tcl` use it.
 
-The first version bound `zeta_rom_e2e_tables` into `zeta_em_e2e` as well. On
+The first version kept the tables in a package, `zeta_rom_tables`, and
+bound `zeta_rom_e2e_tables` into `zeta_em_e2e` as well. On
 the farm that bind had no effect: with `+define+ZETA_ROM_BIND=1` in the run,
 the three harness tables still read as zero in the trace of the failing
 `ap_offline_rtl_enclosure`, the result came at cycle 2282, and its words
 (`z_re = 87'h100009eacdc1be3841aaa7`, `z_im = 87'h10000bfe613a2f6cd79c9e`)
 are exactly the Verilator result with only the three harness tables zeroed.
 The binds into `exp_mpf` and `cexp_turns` did take effect. The log says
-nothing about the bind. Why JasperGold dropped it is not known; the
-harness now instantiates the module itself.
+nothing about the bind, and JasperGold showed the tables in a package rather
+than as a design module. Why it dropped the bind is not known. This version
+has no package (each module holds its own `localparam` arrays) and the
+harness instantiates the module itself. Its generated file carries the line
+`// rom_bind format 2: ...`; `rom_bind.tcl` and `run_point.sh` refuse a file
+from the first version, which has the same table lines but would clash with
+this harness, so rerun `rom_bind.py` after pulling.
 
 `ap_tables_loaded` (block `tables_loaded`) asserts in every cycle that three
 rows the files hold as nonzero (`inv_np2_table[0]`, `bern_table[0]` and
@@ -258,7 +265,8 @@ at M = 2 (2668 cycles) and M = 50 (8908), and the same result when every
 `ZETA_ROM_BIND_NO_MD5=1`), which shows the tables then come from the
 generated modules; with the zeroed files and the `$readmemh` build,
 `ap_tables_loaded` fails at the first cycle after reset. Lint elaborates
-the generated tables for a point and for the M = 2 snapshot. JasperGold has not run them. Other kinds that use `exp_mpf` or
+the generated tables for a point and for the M = 2 snapshot. JasperGold has not run this version; it ran only the first one,
+described above. Other kinds that use `exp_mpf` or
 `cexp_turns` (`unit_npow`, `exp_mpf`, `gram`) still load their tables with
 `$readmemh`.
 
