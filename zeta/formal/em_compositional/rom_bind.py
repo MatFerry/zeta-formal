@@ -9,10 +9,12 @@ result 2281 cycles after the request, which Verilator reproduces only with an
 all-zero entries table). This script turns the same .mem files into a file of constants and modules,
 each table a localparam array inside the module that drives it (no package):
 
-  - zeta_rom_e2e_tables drives entries, inv_np2_table and bern_table of
-    zeta_em_e2e; the harness instantiates it itself under ZETA_ROM_BIND (a
-    bind into the top module had no effect in JasperGold: the three tables
-    still read as zero there, while the binds below worked);
+  - zeta_rom_entries, zeta_rom_inv_np2 and zeta_rom_bern drive entries,
+    inv_np2_table and bern_table of zeta_em_e2e, one module per table; the
+    harness instantiates them itself under ZETA_ROM_BIND. In JasperGold a
+    bind of one module with all three into the top had no effect, and the
+    same module instantiated directly elaborated with free outputs, while
+    the binds below worked;
   - zeta_rom_exp_consts drives consts of exp_mpf, and zeta_rom_cexp_tables
     drives tbl and econsts of cexp_turns, choosing the table by the ROM file
     parameter of the instance; bind statements put one of each into every
@@ -83,7 +85,7 @@ def main() -> int:
         "// Each line below names a source table, its md5 and its rows; run.tcl",
         "// refuses this file when a source has changed since, and one written",
         "// by another version of this script (the format line).",
-        "// rom_bind format 2: harness instantiates zeta_rom_e2e_tables, binds only into exp_mpf and cexp_turns, no package",
+        "// rom_bind format 3: harness instantiates zeta_rom_entries, zeta_rom_inv_np2 and zeta_rom_bern, binds only into exp_mpf and cexp_turns, no package",
     ]
     tables = {}
     for name, rel, width in TABLES:
@@ -104,31 +106,51 @@ def main() -> int:
 
     n = {name: len(rows) for name, (_, rows) in tables.items()}
     body = f"""
-// The harness tables of zeta_em_e2e, instantiated by the harness itself under
-// ZETA_ROM_BIND. entries may be a slice: the first ENTRY_ROWS rows of the
-// released table, as gen_jobs.py writes them.
-module zeta_rom_e2e_tables #(
-    parameter int unsigned ENTRY_ROWS = 1,
-    parameter int unsigned INV_ROWS = 1,
-    parameter int unsigned BERN_ROWS = 1,
-    parameter int unsigned MPW = 87
+// The harness tables of zeta_em_e2e, one module per table, instantiated by
+// the harness itself under ZETA_ROM_BIND. (One module holding all three had
+// its constant assignments dropped in JasperGold: its outputs were free.)
+// entries may be a slice: the first ROWS rows of the released table, as
+// gen_jobs.py writes them.
+module zeta_rom_entries #(
+    parameter int unsigned ROWS = 1
 ) (
-    output logic [231:0] entries [0:ENTRY_ROWS-1],
-    output logic [MPW-1:0] inv_np2_table [0:INV_ROWS-1],
-    output logic [MPW-1:0] bern_table [0:BERN_ROWS-1]
+    output logic [231:0] entries [0:ROWS-1]
 );
-{arrays("ENTRIES_RELEASED", "INV_NP2", "BERN")}
-  if (ENTRY_ROWS > {n["ENTRIES_RELEASED"]} || INV_ROWS != {n["INV_NP2"]} ||
-      BERN_ROWS != {n["BERN"]} || MPW != 87) begin : bad_shape
-    $error("zeta_rom_e2e_tables: the harness tables do not match the generated ones");
+{arrays("ENTRIES_RELEASED")}
+  if (ROWS > {n["ENTRIES_RELEASED"]}) begin : bad_shape
+    $error("zeta_rom_entries: %0d rows asked, the table has {n["ENTRIES_RELEASED"]}", ROWS);
   end
-  for (genvar i = 0; i < ENTRY_ROWS; i++) begin : entry_row
+  for (genvar i = 0; i < ROWS; i++) begin : row
     assign entries[i] = ENTRIES_RELEASED[i];
   end
-  for (genvar i = 0; i < INV_ROWS; i++) begin : inv_row
+endmodule
+
+module zeta_rom_inv_np2 #(
+    parameter int unsigned ROWS = 1,
+    parameter int unsigned MPW = 87
+) (
+    output logic [MPW-1:0] inv_np2_table [0:ROWS-1]
+);
+{arrays("INV_NP2")}
+  if (ROWS != {n["INV_NP2"]} || MPW != 87) begin : bad_shape
+    $error("zeta_rom_inv_np2: %0d rows of %0d bits do not match the table", ROWS, MPW);
+  end
+  for (genvar i = 0; i < ROWS; i++) begin : row
     assign inv_np2_table[i] = INV_NP2[i];
   end
-  for (genvar i = 0; i < BERN_ROWS; i++) begin : bern_row
+endmodule
+
+module zeta_rom_bern #(
+    parameter int unsigned ROWS = 1,
+    parameter int unsigned MPW = 87
+) (
+    output logic [MPW-1:0] bern_table [0:ROWS-1]
+);
+{arrays("BERN")}
+  if (ROWS != {n["BERN"]} || MPW != 87) begin : bad_shape
+    $error("zeta_rom_bern: %0d rows of %0d bits do not match the table", ROWS, MPW);
+  end
+  for (genvar i = 0; i < ROWS; i++) begin : row
     assign bern_table[i] = BERN[i];
   end
 endmodule

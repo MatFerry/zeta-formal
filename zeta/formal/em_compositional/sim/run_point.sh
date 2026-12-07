@@ -212,7 +212,7 @@ case ${ZETA_ROM_BIND:-0} in
             printf 'Missing sim_build/zeta_formal/rom_bind.sv. Run python3 formal/em_compositional/rom_bind.py first.\n' >&2
             exit 1
         fi
-        if ! head -n 20 sim_build/zeta_formal/rom_bind.sv | grep -q '^// rom_bind format 2: '; then
+        if ! head -n 20 sim_build/zeta_formal/rom_bind.sv | grep -q '^// rom_bind format 3: '; then
             printf 'sim_build/zeta_formal/rom_bind.sv was written by an older rom_bind.py. Rerun python3 formal/em_compositional/rom_bind.py.\n' >&2
             exit 1
         fi

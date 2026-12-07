@@ -416,15 +416,18 @@ module zeta_em_e2e #(
   logic [231:0] entries [0:ENTRY_ROWS-1];
   logic [MPW-1:0] inv_np2_table [0:N_MAX-N_MIN];
   logic [MPW-1:0] bern_table [0:BERN_ROWS-1];
-  // ZETA_ROM_BIND: the module zeta_rom_e2e_tables of
-  // sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py)
-  // drives the three tables instead. JasperGold on the farm read the tables
-  // of these initial blocks as zero, and a bind of that module into this
-  // (top) module had no effect there, so it is instantiated here.
+  // ZETA_ROM_BIND: the modules zeta_rom_entries, zeta_rom_inv_np2 and
+  // zeta_rom_bern of sim_build/zeta_formal/rom_bind.sv
+  // (formal/em_compositional/rom_bind.py) drive the three tables instead.
+  // JasperGold on the farm read the tables of these initial blocks as zero;
+  // a bind into this (top) module had no effect there, and one module
+  // holding all three tables, instantiated here, elaborated with free
+  // outputs. One module per table.
 `ifdef ZETA_ROM_BIND
-  zeta_rom_e2e_tables #(
-      .ENTRY_ROWS(ENTRY_ROWS), .INV_ROWS(N_MAX - N_MIN + 1), .BERN_ROWS(BERN_ROWS), .MPW(MPW)
-  ) u_zeta_rom (.entries(entries), .inv_np2_table(inv_np2_table), .bern_table(bern_table));
+  zeta_rom_entries #(.ROWS(ENTRY_ROWS)) u_zeta_rom_entries (.entries(entries));
+  zeta_rom_inv_np2 #(.ROWS(N_MAX - N_MIN + 1), .MPW(MPW)) u_zeta_rom_inv_np2 (
+      .inv_np2_table(inv_np2_table));
+  zeta_rom_bern #(.ROWS(BERN_ROWS), .MPW(MPW)) u_zeta_rom_bern (.bern_table(bern_table));
 `else
   initial begin
     $readmemh(`ZETA_ENTRIES_FILE, entries);

@@ -226,37 +226,51 @@ JasperGold rerun in which the harness tables load (the three
 either: `formal/em_compositional/rom_bind.py` writes the tables as
 `localparam` arrays inside the modules that drive them, in
 `sim_build/zeta_formal/rom_bind.sv`. The harness instantiates
-`zeta_rom_e2e_tables` for its three tables; `bind` statements put
+`zeta_rom_entries`, `zeta_rom_inv_np2` and `zeta_rom_bern`, one module per
+table; `bind` statements put
 `zeta_rom_exp_consts` and `zeta_rom_cexp_tables` into `exp_mpf` and
 `cexp_turns`. The define leaves the `initial` blocks out, so each table has
 one driver. `rom_bind.tcl` checks the file against the `.mem` files it lists
 and gives the `analyze` arguments; `run.tcl` (kind `e2e`, snapshots
 included), `run_assume_theorem.tcl` and `run_theorem_vcd.tcl` use it.
 
-The first version kept the tables in a package, `zeta_rom_tables`, and
-bound `zeta_rom_e2e_tables` into `zeta_em_e2e` as well. On
-the farm that bind had no effect: with `+define+ZETA_ROM_BIND=1` in the run,
-the three harness tables still read as zero in the trace of the failing
-`ap_offline_rtl_enclosure`, the result came at cycle 2282, and its words
-(`z_re = 87'h100009eacdc1be3841aaa7`, `z_im = 87'h10000bfe613a2f6cd79c9e`)
-are exactly the Verilator result with only the three harness tables zeroed.
-The binds into `exp_mpf` and `cexp_turns` did take effect. The log says
-nothing about the bind, and JasperGold showed the tables in a package rather
-than as a design module. Why it dropped the bind is not known. This version
-has no package (each module holds its own `localparam` arrays) and the
-harness instantiates the module itself. Its generated file carries the line
-`// rom_bind format 2: ...`; `rom_bind.tcl` and `run_point.sh` refuse a file
-from the first version, which has the same table lines but would clash with
-this harness, so rerun `rom_bind.py` after pulling.
+Two earlier versions failed on the farm, both with
+`+define+ZETA_ROM_BIND=1` in the run:
+
+1. The tables in a package, `zeta_rom_tables`, and one module
+   `zeta_rom_e2e_tables` for the three harness tables, bound into
+   `zeta_em_e2e`. The bind had no effect: in the trace of the failing
+   `ap_offline_rtl_enclosure` the three tables read as zero, the result came
+   at cycle 2282, and its words (`z_re = 87'h100009eacdc1be3841aaa7`,
+   `z_im = 87'h10000bfe613a2f6cd79c9e`) are exactly the Verilator result with
+   only the three harness tables zeroed. The binds into `exp_mpf` and
+   `cexp_turns` took effect. The log said nothing about the bind.
+2. No package, and the same three-table module instantiated by the harness.
+   `ap_tables_loaded` failed at cycle 1. At cycle 1 of that trace the
+   module's outputs equal the harness arrays, so the connection works, but
+   they hold free values (`inv_np2_table[0] = 87'h4000000000000000000000`,
+   `bern_table[0] = 87'h7fffffffffffffffffffff`, `entries[1] = 0`), while the
+   tables of `exp_mpf` and `cexp_turns`, built the same way, are right.
+   JasperGold elaborated that module without its constant assignments.
+
+The difference between the module that failed and the two that work is size:
+it held all three tables (about 2.9 Mbit of constants, 18,250 assignments),
+the RTL ones hold 24 and 2,073 rows. This version uses one module per table,
+so the next farm run shows whether a single table, `bern` with 50 rows,
+loads on its own. Why JasperGold drops the assignments is not known. The
+generated file carries the line `// rom_bind format 3: ...`; `rom_bind.tcl`
+and `run_point.sh` refuse a file from an earlier version, which has the same
+table lines but does not match this harness, so rerun `rom_bind.py` after
+pulling.
 
 `ap_inv_np2_loaded`, `ap_bern_loaded` and `ap_entries_loaded` (block
 `tables_loaded`) assert in every cycle that a row the files hold as nonzero
 (`inv_np2_table[0]`, `bern_table[0]`, `entries[1]` = ln 2) reads as nonzero,
 so an empty harness table now shows as a failure at the first cycle, by
-name, instead of a wrong result thousands of cycles later. On the farm the
-single assertion of the first form of this check failed at cycle 1 with the
-harness instantiating the table module; which table is empty is what the
-split shows, and `check_rom.tcl` reads the tables at cycle 1 of that trace.
+name, instead of a wrong result thousands of cycles later.
+`check_rom.tcl` reads the tables at cycle 1 of an open trace: the harness
+arrays, the outputs of the three table modules and the tables of `exp_mpf`
+and `cexp_turns`.
 It does not look at the tables inside `exp_mpf` and `cexp_turns`.
 
 The RTL is otherwise unchanged, and simulation keeps the `$readmemh` loads

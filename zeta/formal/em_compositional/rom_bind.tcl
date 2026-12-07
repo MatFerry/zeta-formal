@@ -42,9 +42,10 @@ proc zeta_rom_bind_args {} {
     set fh [open $file r]
     set head [read $fh 4096]
     close $fh
-    # The first version (a package, and a bind into zeta_em_e2e) has the same
-    # table lines but clashes with the harness of this one.
-    if {![regexp -line {^// rom_bind format 2: } $head]} {
+    # Older versions (1: a package and a bind into zeta_em_e2e; 2: one module
+    # for all three harness tables) have the same table lines but do not
+    # match this harness.
+    if {![regexp -line {^// rom_bind format 3: } $head]} {
         error "$file was written by an older rom_bind.py. Rerun python3 formal/em_compositional/rom_bind.py."
     }
     set tables [regexp -all -inline -line {^// table (\S+) md5 ([0-9a-f]{32}) rows \d+$} $head]
