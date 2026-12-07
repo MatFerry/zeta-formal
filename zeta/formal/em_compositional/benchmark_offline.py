@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 
+import rom_bind
 from gen_offline_certs import COVER_PROPERTIES, PASS_PROPERTIES, check_bundle
 
 HERE = Path(__file__).resolve().parent
@@ -31,6 +32,9 @@ ROM_FORMATS = {
     "rtl/common/fn/tables/expln_w64_exp.mem": (24, 24),
     "rtl/common/fn/tables/cexp_w64.mem": (2049, 24),
 }
+# The tables JasperGold analyzes (ZETA_ROM_BIND=1, the e2e default): written
+# by rom_bind.py from the files above and checked against them row by row.
+ROM_BIND = rom_bind.OUT.relative_to(REPO)
 WORKER_MENTION = re.compile(
     r"\b(?:(?:active|allocated|connected|running) (?:ProofGrid )?(?:workers?|hosts?)"
     r"\s*[:=]\s*\d+|\d+ (?:active|allocated|connected|running) (?:ProofGrid )?"
@@ -54,6 +58,8 @@ def validate_roms() -> None:
         word = re.compile(rf"[0-9a-fA-F]{{{digits}}}")
         if len(words) != rows or any(not word.fullmatch(value) for value in words):
             raise ValueError(f"{name} must contain {rows} rows of {digits} hex digits")
+    if rom_bind.check(REPO / ROM_BIND) != 0:
+        raise ValueError(f"{ROM_BIND} does not match the tables; see the message above")
 
 
 def proof_assets() -> dict[str, str]:
@@ -66,6 +72,7 @@ def proof_assets() -> dict[str, str]:
     }
     sources.update((Path(__file__).resolve(), HERE / "summarize.py", HERE / "gen_offline_certs.py"))
     sources.update(REPO / rom for rom in ROM_FORMATS)
+    sources.add(REPO / ROM_BIND)
     return {str(path.relative_to(REPO)): digest(path) for path in sorted(sources)}
 
 
@@ -220,6 +227,12 @@ def main() -> int:
         "ZETA_MAX_TRACE_LENGTH": os.environ.get("ZETA_MAX_TRACE_LENGTH", ""),
         "ZETA_ENGINE_MODE": os.environ.get("ZETA_ENGINE_MODE", ""),
         "ZETA_RESET_ZERO": "0",
+        # The bound tables, with both checks against the .mem files.
+        "ZETA_ROM_BIND": "1",
+        "ZETA_ROM_BIND_NO_MD5": "0",
+        "ZETA_ROM_BIND_NO_VALUE_CHECK": "0",
+        # The interpreter that ran the check above runs rom_bind.tcl's too.
+        "ZETA_PYTHON": sys.executable,
         "ZETA_ELABORATE_OPTIONS": "",
     }
     tool_digest = digest(jg)
@@ -229,6 +242,8 @@ def main() -> int:
             "git_head": commit,
             "launch_host": socket.gethostname(),
             "proof_assets_sha256": assets,
+            # The md5 rom_bind.tcl prints and writes to <job>.rom_bind.
+            "rom_bind_md5": hashlib.md5((REPO / ROM_BIND).read_bytes()).hexdigest(),
             "manifest_sha256": manifest_assets,
             "jasper_executable_sha256": tool_digest,
             "proof_settings": settings,

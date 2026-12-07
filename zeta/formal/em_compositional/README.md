@@ -173,7 +173,7 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_PROOFGRID_TCL` | Site ProofGrid Tcl, sourced before each proof |
 | `ZETA_PROVE_TIME_LIMIT` | Optional time limit passed to `prove` |
 | `ZETA_EM_M` | Kind `e2e`: Bernoulli correction terms, 1 to 50 (default 50), the first M rows of `bern.mem`. N keeps the M = 50 rule. The golden words assume 50, so `ZETA_EXPECT_*` and `ZETA_BOX_EXPECT_*` refuse other values; a snapshot file records its own M and `ZETA_SNAPSHOT` must match it. At the first-zero neighbour, M = 2 is 1.3e-8 from the M = 50 result (Verilator). |
-| `ZETA_ROM_BIND` | Kind `e2e`, default `1`: the tables (`entries`, `inv_np2_table`, `bern_table` of the harness, `consts` of `exp_mpf`, `tbl` and `econsts` of `cexp_turns`) come from the constants of `sim_build/zeta_formal/rom_bind.sv` (three modules the harness instantiates, one per table, and modules bound into the two RTL units) instead of the `initial $readmemh` loads (see "Tables in JasperGold"). Write that file with `python3 formal/em_compositional/rom_bind.py` after `gen_tables.py`; `run.tcl` (and `run_assume_theorem.tcl`, `run_theorem_vcd.tcl`, through `rom_bind.tcl`) refuses it when a listed `.mem` file has changed since, which needs tcllib `md5`, `md5sum` or `md5` (`ZETA_ROM_BIND_NO_MD5=1` skips the check). `0` restores the `$readmemh` loads. |
+| `ZETA_ROM_BIND` | Kind `e2e`, default `1`: the tables (`entries`, `inv_np2_table`, `bern_table` of the harness, `consts` of `exp_mpf`, `tbl` and `econsts` of `cexp_turns`) come from the constants of `sim_build/zeta_formal/rom_bind.sv` (three modules the harness instantiates, one per table, and modules bound into the two RTL units) instead of the `initial $readmemh` loads (see "Tables in JasperGold"). Write that file with `python3 formal/em_compositional/rom_bind.py` after `gen_tables.py`; `run.tcl` (and `run_assume_theorem.tcl`, `run_theorem_vcd.tcl`, through `rom_bind.tcl`) refuses it, before `clear -all`, when a listed `.mem` file has changed since (tcllib `md5`, `md5sum` or `md5`; `ZETA_ROM_BIND_NO_MD5=1` skips this) or when any line differs from what `rom_bind.py --check` builds from the `.mem` files (run with `ZETA_PYTHON`, default `python3`, which must be Python 3.9 or newer; `ZETA_ROM_BIND_NO_VALUE_CHECK=1` skips this). After the proof the run prints the md5 of the file it analyzed and how it was checked (`zeta: tables analyzed: ...`, just before the report) and writes the same line to `<results>/<job>.rom_bind` (`assume_theorem.rom_bind`, `theorem_vcd.rom_bind` for the two launchers); `summarize.py` lists them. `run_suite.tcl` keeps these settings and `ZETA_PYTHON` fixed across its cases. `0` restores the `$readmemh` loads. |
 | `ZETA_RH_PATH`, `ZETA_PATH_STEPS`, `ZETA_PATH_CANDIDATE_T` | Kind `e2e`: the Newton path from a start point in the input box to a candidate grid point (see "RH path"). `ZETA_PATH_STEPS` is the number of moves, 1 to 16 (default 4); `ZETA_PATH_CANDIDATE_T=32'h<t_raw>` enables `ap_path_one_candidate`. Needs `ZETA_SIGMA_HI <= 32'h0000fffe` and `ZETA_EPS_EXP <= -10`, the full entry table and no other mode. |
 | `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
@@ -231,7 +231,11 @@ module per table, each row its own `assign` with the value written out;
 `zeta_rom_exp_consts` and `zeta_rom_cexp_tables` into `exp_mpf` and
 `cexp_turns`. The define leaves the `initial` blocks out, so each table has
 one driver. `rom_bind.tcl` checks the file against the `.mem` files it lists
-and gives the `analyze` arguments; `run.tcl` (kind `e2e`, snapshots
+(their md5, and every row: `rom_bind.py --check` builds the file again from
+them and compares it byte for byte, so a hand edit of a row no assertion
+samples is refused too), prints `zeta: sim_build/zeta_formal/rom_bind.sv md5
+<md5>, ...` for the log, and gives the `analyze` arguments (a run then
+records that md5 in `<job>.rom_bind`); `run.tcl` (kind `e2e`, snapshots
 included), `run_assume_theorem.tcl` and `run_theorem_vcd.tcl` use it.
 
 Three earlier versions failed on the farm, and the fourth loaded, all with
@@ -295,13 +299,22 @@ Checked locally: at the first-zero neighbour, `run_point.sh` with
 `ZETA_ROM_BIND=1` gives the same result and latency as the `$readmemh` build
 at M = 2 (2668 cycles) and M = 50 (8908), and the same result when every
 `.mem` file is zeroed after `rom_bind.sv` was written (with
-`ZETA_ROM_BIND_NO_MD5=1`), which shows the tables then come from the
+`ZETA_ROM_BIND_NO_MD5=1`; that experiment now also needs
+`ZETA_ROM_BIND_NO_VALUE_CHECK=1`), which shows the tables then come from the
 generated modules; with the zeroed files and the `$readmemh` build,
 `ap_inv_np2_loaded`, `ap_bern_loaded` and `ap_entries_loaded` fail at the
 first cycle after reset, and removing the last `entries` row of the
 generated file makes `ap_entries_loaded` fail. Lint elaborates the generated
-tables for a point and for the M = 2 snapshot. JasperGold has run format 4
-(above), not this format 5. Other kinds that use `exp_mpf` or
+tables for a point and for the M = 2 snapshot. JasperGold has run format 5
+too: in the M = 2 snapshot 200 cycles before the result (`zns_200`, pushed
+2026-12-07 11:02) every assertion was proven, `ap_snapshot_matches_sim` and
+the certificate assertions included, and `cp_snapshot_result`,
+`cp_offline_result` and `cp_result` were covered at bound 201. The request
+was accepted before the snapshot, so the preconditions of `a_legal_q16`,
+`a_input_box`, `ap_rom_covers_request` and `ap_offline_request_legal` are
+unreachable there: those assertions hold only vacuously in that run, and
+request legality and ROM coverage of the request remain obligations of a
+run from reset. Other kinds that use `exp_mpf` or
 `cexp_turns` (`unit_npow`, `exp_mpf`, `gram`) still load their tables with
 `$readmemh`.
 
@@ -734,7 +747,11 @@ python3 formal/em_compositional/gen_offline_certs.py --check "$bundle"
 
 The certificate bundle contains `jobs.tsv`, `expected.tsv`, and
 `certificates.json` with the rectangle bounds, exact dyadics, and uncovered
-ranges. `--check` verifies the partition, dyadic arithmetic, and match to
+ranges. `expected.tsv` asks each candidate job for the three table checks
+(`ap_inv_np2_loaded`, `ap_bern_loaded`, `ap_entries_loaded`) as well as the
+result obligations, so a run whose tables did not load cannot pass the
+summary; the e2e jobs of `gen_jobs.py` ask for them too. A bundle written
+before they were added fails `--check` and must be written again. `--check` verifies the partition, dyadic arithmetic, and match to
 the manifests. Add `--reevaluate` to recompute the analytic enclosures
 with Arb at the recorded precision. Increase `--max-tiles` to allow more
 Arb evaluations or `--precision` to ask for more working bits. Use fresh
@@ -747,6 +764,9 @@ Run the benchmark with two site Tcl files that set only execution resources.
 Configure one worker in the first file and the 80-host ProofGrid pool in the
 second. Keep the proof engines, assumptions, and per-case settings common.
 The launcher starts two sequential Jasper processes, one session per profile.
+It pins `ZETA_ROM_BIND=1` with both table checks on, refuses to start unless
+`sim_build/zeta_formal/rom_bind.sv` matches the `.mem` files row by row, and
+records the sha256 of that file with the other proof inputs.
 ProofGrid dispatches work within the farm session.
 
 ```sh

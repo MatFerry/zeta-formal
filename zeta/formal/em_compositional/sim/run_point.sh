@@ -34,10 +34,11 @@
 # of sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py;
 # three modules the harness instantiates, one per table, and modules bound
 # into exp_mpf and cexp_turns) instead of the initial $readmemh loads. It checks
-# the md5 of each listed .mem file, as run.tcl does (ZETA_ROM_BIND_NO_MD5=1
-# skips that).
+# the md5 of each listed .mem file and every row against them (rom_bind.py
+# --check), as run.tcl does (ZETA_ROM_BIND_NO_MD5=1 and
+# ZETA_ROM_BIND_NO_VALUE_CHECK=1 skip those).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,38p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,39p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -233,6 +234,12 @@ case ${ZETA_ROM_BIND:-0} in
                     exit 1
                 fi
             done < <(head -n 20 sim_build/zeta_formal/rom_bind.sv | grep '^// table ')
+        fi
+        # Every row against the .mem files, so an edit of the generated file
+        # is caught too. ZETA_ROM_BIND_NO_VALUE_CHECK=1 skips it.
+        if [[ ${ZETA_ROM_BIND_NO_VALUE_CHECK:-0} != 1 ]]; then
+            "${ZETA_PYTHON:-python3}" formal/em_compositional/rom_bind.py --check \
+                --out sim_build/zeta_formal/rom_bind.sv >&2 || exit 1
         fi
         rom_bind=(-DZETA_ROM_BIND=1)
         rom_bind_tag=_rombind

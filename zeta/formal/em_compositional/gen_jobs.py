@@ -147,7 +147,12 @@ CTRL_COVERS = [
     "cp_result_two_tail_terms",
     "cp_back_to_back",
 ]
+# The three table checks of the harness (first, middle and last rows nonzero)
+# are expected too: a run whose tables did not load must not pass.
 E2E_ASSERTS = [
+    "ap_inv_np2_loaded",
+    "ap_bern_loaded",
+    "ap_entries_loaded",
     "ap_result_has_request",
     "ap_rom_covers_request",
     "ap_flags_clear",

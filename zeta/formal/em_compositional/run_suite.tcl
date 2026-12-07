@@ -75,6 +75,7 @@ set suite_settings {}
 foreach name {
     ZETA_RESULTS_DIR ZETA_PROOFGRID_TCL ZETA_PROVE_TIME_LIMIT ZETA_MAX_TRACE_LENGTH
     ZETA_ENGINE_MODE ZETA_ELABORATE_OPTIONS ZETA_RESET_ZERO
+    ZETA_ROM_BIND ZETA_ROM_BIND_NO_MD5 ZETA_ROM_BIND_NO_VALUE_CHECK ZETA_PYTHON
 } {
     lappend suite_run_keys $name
     if {[info exists ::env($name)]} {

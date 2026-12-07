@@ -649,6 +649,9 @@ if {[catch {
 } message]} {
     puts "zeta: could not write [file join $results_dir $job.tsv]: $message"
 }
+# Which rom_bind.sv the run analyzed, and how it was checked: <job>.rom_bind
+# (removed for a kind without bound tables).
+zeta_rom_bind_record $results_dir $job
 if {[catch {report} message]} {
     puts "zeta: report failed: $message"
 }

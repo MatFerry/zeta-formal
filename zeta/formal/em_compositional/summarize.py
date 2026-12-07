@@ -125,6 +125,13 @@ def main() -> None:
         print(f"Unreachable without an expectation: {prop} in {', '.join(jobs[:3])}{more}")
     if unknown_jobs:
         print("Not compared, expected.tsv does not name the case: " + ", ".join(unknown_jobs))
+    # Which bound tables each case analyzed (run.tcl writes <job>.rom_bind).
+    tables = {}
+    for path in sorted(results_dir.glob("*.rom_bind")):
+        tables.setdefault(path.read_text().strip().replace("\t", ", "), []).append(path.stem)
+    for line, jobs in sorted(tables.items()):
+        more = f" and {len(jobs) - 3} more" if len(jobs) > 3 else ""
+        print(f"Tables {line}: {', '.join(jobs[:3])}{more}")
     if counts["CONTRADICTS"] or counts["missing"]:
         sys.exit(1)
     if counts["open"] or counts["not run"] or unknown_jobs or not rows:

@@ -35,7 +35,12 @@ WIDTH = 64
 EXPW = 20
 SCHEMA_VERSION = 1
 COMPONENTS = ("real", "imag")
+# The harness's table checks come first: a run whose tables did not load
+# (initial $readmemh read as zero) must not count as a pass.
 PASS_PROPERTIES = (
+    "ap_inv_np2_loaded",
+    "ap_bern_loaded",
+    "ap_entries_loaded",
     "ap_result_has_request",
     "ap_rom_covers_request",
     "ap_flags_clear",
@@ -501,7 +506,10 @@ def check_bundle(directory: Path, *, reevaluate: bool) -> tuple[dict[str, int], 
     jobs, expected = manifest(tiles)
     for name, content in (("jobs.tsv", jobs), ("expected.tsv", expected)):
         if (directory / name).read_bytes() != content.encode("ascii"):
-            raise ValueError(f"{name} disagrees with certificates.json")
+            raise ValueError(
+                f"{name} disagrees with certificates.json. A bundle written before the "
+                "table checks (ap_*_loaded) were expected must be written again."
+            )
     if reevaluate:
         with arb_precision(precision):
             for tile in tiles:

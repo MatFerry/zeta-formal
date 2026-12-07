@@ -38,12 +38,13 @@ apply {{zeta_root} {
                 error "Missing DUT ROM rtl/common/fn/tables/$rom.mem."
             }
         }
-        file mkdir $results_dir
-        clear -all
         # The bound tables (ZETA_ROM_BIND, default 1): JasperGold on the farm
-        # read the initial $readmemh tables as zero.
+        # read the initial $readmemh tables as zero. Checked before clear -all,
+        # so a missing or stale rom_bind.sv leaves the open session alone.
         source formal/em_compositional/rom_bind.tcl
         set rom_bind_args [zeta_rom_bind_args]
+        file mkdir $results_dir
+        clear -all
         analyze -sv12 {*}[lrange $rom_bind_args 0 0] -f formal/em_compositional/jg.f \
             formal/em_compositional/e2e/zeta_em_e2e.sv run_assume_theorem.sv {*}[lrange $rom_bind_args 1 1]
         elaborate -top run_assume_theorem -disable_auto_bbox -bbox_m mul_tile \
@@ -92,6 +93,7 @@ apply {{zeta_root} {
             close $out
             file rename -force $temporary $tsv
         } report_error]} { puts "Could not write the JasperGold TSV report ($report_error)." }
+        zeta_rom_bind_record $results_dir assume_theorem
         if {[catch {report} report_error]} { puts "JasperGold report failed ($report_error)." }
         if {[catch {report -csv -include_type -file [file join $results_dir assume_theorem.csv] \
                        -force} report_error]} {
