@@ -1,0 +1,8 @@
+dut.invnp2_q at 2  = 87'h0000000000000000000000   expected 87'h0ffff68dc6ae2c94f9c505
+dut.lnn_q at 50    = 96'h000000000000000000000000   expected 96'h00b17217f7d1cf79abc9e3b4
+accepted at 1      = 1'h1
+first out_valid    = 2282   expected 2669 (request at 1, 2668 cycles at M = 2)
+z_re at 2282 = 87'h100009eacdc1be3841aaa7   expected 87'h0ffff0d3ce9215cf34656c
+z_im at 2282 = 87'h10000bfe613a2f6cd79c9e   expected 87'h1fffee9560c82c703b49cc
+offline_certificate.component_word at 2282 = 87'h100009eacdc1be3841aaa7   expected inside 87'h0ffff09eb27e78e4adf9d6 .. 87'h0ffff1843f6964be90fade
+dut.bern_q at 2282 = 87'h0000000000000000000000   expected 87'h1ffff7b60b60b60b60b60b
