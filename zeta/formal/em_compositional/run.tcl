@@ -314,10 +314,11 @@ switch -- $kind {
         lappend defines +define+ZETA_EM_M=$em_m
         lappend extra_sources formal/euler_maclaurin/mpf_magnitude.sv $here/e2e/zeta_em_e2e.sv
         # ZETA_ROM_BIND (default 1): the tables of the harness and of the npow
-        # unit come from the constants of sim_build/zeta_formal/rom_bind.sv (a
-        # module the harness instantiates, and modules bound into exp_mpf and
-        # cexp_turns) instead of the initial $readmemh loads, which JasperGold
-        # on the farm read as zero (rom_bind.tcl checks the file).
+        # unit come from the constants of sim_build/zeta_formal/rom_bind.sv
+        # (three modules the harness instantiates, one per table, and modules
+        # bound into exp_mpf and cexp_turns) instead of the initial $readmemh
+        # loads, which JasperGold on the farm read as zero (rom_bind.tcl
+        # checks the file).
         foreach rom_bind_arg [zeta_rom_bind_args] {
             if {[string match +define+* $rom_bind_arg]} {
                 lappend defines $rom_bind_arg

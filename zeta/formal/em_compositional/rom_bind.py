@@ -6,20 +6,21 @@ The e2e harness and two RTL units load their tables with $readmemh in an
 initial block. JasperGold runs on the farm read those tables as zero (the
 first-zero neighbour trace: inv_np2, ln 2 and the Bernoulli row all 0, and a
 result 2281 cycles after the request, which Verilator reproduces only with an
-all-zero entries table). This script turns the same .mem files into a file of constants and modules,
-each table a localparam array inside the module that drives it (no package):
+all-zero entries table). This script turns the same .mem files into a file of modules (no package):
 
-  - zeta_rom_entries, zeta_rom_inv_np2 and zeta_rom_bern drive entries,
-    inv_np2_table and bern_table of zeta_em_e2e, one module per table, one
-    literal assign per row (no loop, no localparam array); the harness
-    instantiates them itself under ZETA_ROM_BIND. In JasperGold a bind into
-    the top had no effect, and tables of 9,081 and 9,119 rows written as a
-    localparam array plus a genvar loop elaborated with free outputs, while
-    the 50-row one and the binds below (24 and 2,049 rows) loaded;
+  - zeta_rom_entries, zeta_rom_inv_np2 and zeta_rom_bern drive entries
+    (always the whole table, 9,119 rows), inv_np2_table and bern_table of
+    zeta_em_e2e, one module per table, one plain assign per row with the
+    value written out (no loop, no generate block, no localparam array); the
+    harness instantiates them itself under ZETA_ROM_BIND. In JasperGold a
+    bind into the top had no effect, and tables of 9,081 and 9,119 rows
+    written as a localparam array plus a genvar loop elaborated with free
+    outputs, while the 50-row one and the bound tables below loaded;
   - zeta_rom_exp_consts drives consts of exp_mpf, and zeta_rom_cexp_tables
-    drives tbl and econsts of cexp_turns, choosing the table by the ROM file
-    parameter of the instance; bind statements put one of each into every
-    instance of those two RTL modules.
+    drives tbl and econsts of cexp_turns (24 and 2,049 rows), as localparam
+    arrays and genvar loops, choosing the table by the ROM file parameter of
+    the instance; bind statements put one of each into every instance of
+    those two RTL modules.
 
 With +define+ZETA_ROM_BIND the initial blocks are left out, so each table has
 one driver. run.tcl does both for ZETA_KIND=e2e (default ZETA_ROM_BIND=1) and
@@ -35,7 +36,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "sim_build/zeta_formal/rom_bind.sv"
-# array name in the generated module, file, width in bits (the declared width).
+# name of the table, file, width in bits (the declared width).
 TABLES = [
     ("EXPLN_W64_EXP", "rtl/common/fn/tables/expln_w64_exp.mem", 96),
     ("CEXP_W64", "rtl/common/fn/tables/cexp_w64.mem", 96),
@@ -86,7 +87,7 @@ def main() -> int:
         "// Each line below names a source table, its md5 and its rows; run.tcl",
         "// refuses this file when a source has changed since, and one written",
         "// by another version of this script (the format line).",
-        "// rom_bind format 4: harness instantiates zeta_rom_entries, zeta_rom_inv_np2 and zeta_rom_bern (one literal assign per row), binds only into exp_mpf and cexp_turns, no package",
+        "// rom_bind format 5: harness instantiates zeta_rom_entries (whole table), zeta_rom_inv_np2 and zeta_rom_bern, one plain assign per row, binds only into exp_mpf and cexp_turns, no package",
     ]
     tables = {}
     for name, rel, width in TABLES:
@@ -107,36 +108,30 @@ def main() -> int:
 
     n = {name: len(rows) for name, (_, rows) in tables.items()}
 
-    def literal_rows(name: str, target: str, guarded: bool) -> str:
-        """One assign per row with the value written out: no loop, no array
-        constant. guarded: each row only when the ROWS parameter reaches it."""
+    def literal_rows(name: str, target: str) -> str:
+        """One assign per row with the value written out: no loop, no
+        generate block, no array constant."""
         width, rows = tables[name]
         digits = (width + 3) // 4
-        lines = []
-        for index, value in enumerate(rows):
-            assign = f"assign {target}[{index}] = {width}'h{value:0{digits}x};"
-            if guarded:
-                lines.append(f"  if (ROWS > {index}) begin : r{index} {assign} end")
-            else:
-                lines.append(f"  {assign}")
-        return "\n".join(lines)
+        return "\n".join(f"  assign {target}[{index}] = {width}'h{value:0{digits}x};"
+                         for index, value in enumerate(rows))
     body = f"""
 // The harness tables of zeta_em_e2e, one module per table, instantiated by
 // the harness itself under ZETA_ROM_BIND. Each row is its own assign with the
-// value written out, with no genvar loop and no localparam array: in
-// JasperGold the 9,081- and 9,119-row tables written as a localparam array
+// value written out: no genvar loop, no generate block, no localparam array.
+// In JasperGold the 9,081- and 9,119-row tables written as a localparam array
 // and a genvar loop elaborated with free outputs, while the 50-row one and
-// the 2,049-row cexp table below loaded. entries may be a slice: the first
-// ROWS rows of the released table, as gen_jobs.py writes them.
+// the 2,049-row cexp table below loaded. entries is always the whole
+// released table; the harness sizes its array to match under ZETA_ROM_BIND.
 module zeta_rom_entries #(
-    parameter int unsigned ROWS = 1
+    parameter int unsigned ROWS = {n["ENTRIES_RELEASED"]}
 ) (
     output logic [231:0] entries [0:ROWS-1]
 );
-  if (ROWS > {n["ENTRIES_RELEASED"]}) begin : bad_shape
+  if (ROWS != {n["ENTRIES_RELEASED"]}) begin : bad_shape
     $error("zeta_rom_entries: %0d rows asked, the table has {n["ENTRIES_RELEASED"]}", ROWS);
   end
-{literal_rows("ENTRIES_RELEASED", "entries", True)}
+{literal_rows("ENTRIES_RELEASED", "entries")}
 endmodule
 
 module zeta_rom_inv_np2 #(
@@ -148,7 +143,7 @@ module zeta_rom_inv_np2 #(
   if (ROWS != {n["INV_NP2"]} || MPW != 87) begin : bad_shape
     $error("zeta_rom_inv_np2: %0d rows of %0d bits do not match the table", ROWS, MPW);
   end
-{literal_rows("INV_NP2", "inv_np2_table", False)}
+{literal_rows("INV_NP2", "inv_np2_table")}
 endmodule
 
 module zeta_rom_bern #(
@@ -160,7 +155,7 @@ module zeta_rom_bern #(
   if (ROWS != {n["BERN"]} || MPW != 87) begin : bad_shape
     $error("zeta_rom_bern: %0d rows of %0d bits do not match the table", ROWS, MPW);
   end
-{literal_rows("BERN", "bern_table", False)}
+{literal_rows("BERN", "bern_table")}
 endmodule
 
 // consts of exp_mpf, chosen by its CONSTS_ROM parameter; bound below.

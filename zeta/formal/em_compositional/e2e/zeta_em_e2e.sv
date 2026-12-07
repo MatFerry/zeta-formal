@@ -413,18 +413,28 @@ module zeta_em_e2e #(
   end
   assign n_input = host_n(t_input);
 
-  logic [231:0] entries [0:ENTRY_ROWS-1];
+  // Under ZETA_ROM_BIND the entries array always holds the whole released
+  // table (rows 0 to N_MAX), which the generated module writes with one plain
+  // assign per row; ENTRY_ROWS then only bounds the request
+  // (ap_rom_covers_request).
+`ifdef ZETA_ROM_BIND
+  localparam int ENTRY_TABLE_ROWS = N_MAX + 1;
+`else
+  localparam int ENTRY_TABLE_ROWS = ENTRY_ROWS;
+`endif
+  logic [231:0] entries [0:ENTRY_TABLE_ROWS-1];
   logic [MPW-1:0] inv_np2_table [0:N_MAX-N_MIN];
   logic [MPW-1:0] bern_table [0:BERN_ROWS-1];
   // ZETA_ROM_BIND: the modules zeta_rom_entries, zeta_rom_inv_np2 and
   // zeta_rom_bern of sim_build/zeta_formal/rom_bind.sv
   // (formal/em_compositional/rom_bind.py) drive the three tables instead.
-  // JasperGold on the farm read the tables of these initial blocks as zero;
-  // a bind into this (top) module had no effect there, and one module
-  // holding all three tables, instantiated here, elaborated with free
-  // outputs. One module per table.
+  // JasperGold on the farm read the tables of these initial blocks as zero.
+  // Of the generated forms, a bind into this (top) module had no effect, and
+  // localparam arrays copied by genvar loops left the 9,081- and 9,119-row
+  // tables free; the modules now write one plain assign per row (see "Tables
+  // in JasperGold" in formal/em_compositional/README.md).
 `ifdef ZETA_ROM_BIND
-  zeta_rom_entries #(.ROWS(ENTRY_ROWS)) u_zeta_rom_entries (.entries(entries));
+  zeta_rom_entries #(.ROWS(ENTRY_TABLE_ROWS)) u_zeta_rom_entries (.entries(entries));
   zeta_rom_inv_np2 #(.ROWS(N_MAX - N_MIN + 1), .MPW(MPW)) u_zeta_rom_inv_np2 (
       .inv_np2_table(inv_np2_table));
   zeta_rom_bern #(.ROWS(BERN_ROWS), .MPW(MPW)) u_zeta_rom_bern (.bern_table(bern_table));
@@ -435,17 +445,21 @@ module zeta_em_e2e #(
     $readmemh("sim_build/zeta_formal/bern.mem", bern_table);
   end
 `endif
-  // The tables are constants with nonzero rows 0 (1/39^2, B_2/2!) and 1 of
-  // entries (ln 2). If a tool reads one as zero, its assertion fails at once,
-  // instead of a result computed from empty tables failing later. One
-  // assertion per table, so the report says which.
+  // The tables are constants whose rows are all nonzero except entries row
+  // 0 (ln 1). Each assertion checks a first, a middle and a last row of one
+  // table, so a table read as zero, or one cut short, fails at once by name,
+  // instead of a result computed from it failing later.
   // (Nets, not the memory reads, in the assertions: yosys-slang, used by
   // sim/state_regs.py, does not accept memory reads inside an assertion.)
-  if (ENTRY_ROWS > 1) begin : tables_loaded
+  if (ENTRY_TABLE_ROWS > 1) begin : tables_loaded
+    localparam int INV_LAST = N_MAX - N_MIN;
     logic inv_np2_nonzero, bern_nonzero, entries_nonzero;
-    assign inv_np2_nonzero = inv_np2_table[0] != '0;
-    assign bern_nonzero = bern_table[0] != '0;
-    assign entries_nonzero = entries[1] != '0;
+    assign inv_np2_nonzero = inv_np2_table[0] != '0 && inv_np2_table[INV_LAST / 2] != '0 &&
+                             inv_np2_table[INV_LAST] != '0;
+    assign bern_nonzero = bern_table[0] != '0 && bern_table[BERN_ROWS / 2] != '0 &&
+                          bern_table[BERN_ROWS - 1] != '0;
+    assign entries_nonzero = entries[1] != '0 && entries[ENTRY_TABLE_ROWS / 2] != '0 &&
+                             entries[ENTRY_TABLE_ROWS - 1] != '0;
     ap_inv_np2_loaded: assert property (@(posedge clk) disable iff (!rst_n) inv_np2_nonzero);
     ap_bern_loaded: assert property (@(posedge clk) disable iff (!rst_n) bern_nonzero);
     ap_entries_loaded: assert property (@(posedge clk) disable iff (!rst_n) entries_nonzero);

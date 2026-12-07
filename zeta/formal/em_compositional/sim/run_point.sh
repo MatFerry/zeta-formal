@@ -31,9 +31,9 @@
 # need 50. trace_snapshot.py records M from the VCD (snapshot files at M != 50
 # are named first_zero_neighbor_m<M>_d<D>.sv).
 # ZETA_ROM_BIND=1 builds the tables the way the formal runs do: the constants
-# of sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py; a
-# module the harness instantiates, and modules bound into exp_mpf and
-# cexp_turns) instead of the initial $readmemh loads. It checks
+# of sim_build/zeta_formal/rom_bind.sv (formal/em_compositional/rom_bind.py;
+# three modules the harness instantiates, one per table, and modules bound
+# into exp_mpf and cexp_turns) instead of the initial $readmemh loads. It checks
 # the md5 of each listed .mem file, as run.tcl does (ZETA_ROM_BIND_NO_MD5=1
 # skips that).
 set -euo pipefail
@@ -212,7 +212,7 @@ case ${ZETA_ROM_BIND:-0} in
             printf 'Missing sim_build/zeta_formal/rom_bind.sv. Run python3 formal/em_compositional/rom_bind.py first.\n' >&2
             exit 1
         fi
-        if ! head -n 20 sim_build/zeta_formal/rom_bind.sv | grep -q '^// rom_bind format 4: '; then
+        if ! head -n 20 sim_build/zeta_formal/rom_bind.sv | grep -q '^// rom_bind format 5: '; then
             printf 'sim_build/zeta_formal/rom_bind.sv was written by an older rom_bind.py. Rerun python3 formal/em_compositional/rom_bind.py.\n' >&2
             exit 1
         fi

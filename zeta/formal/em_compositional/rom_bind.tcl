@@ -44,9 +44,10 @@ proc zeta_rom_bind_args {} {
     close $fh
     # Older versions (1: a package and a bind into zeta_em_e2e; 2: one module
     # for all three harness tables; 3: one module per table, with localparam
-    # arrays and genvar loops) have the same table lines but do not match
-    # this harness or did not load in JasperGold.
-    if {![regexp -line {^// rom_bind format 4: } $head]} {
+    # arrays and genvar loops; 4: an entries module sized by ENTRY_ROWS, one
+    # generate block per row) have the same table lines but do not match this
+    # harness or did not load in JasperGold.
+    if {![regexp -line {^// rom_bind format 5: } $head]} {
         error "$file was written by an older rom_bind.py. Rerun python3 formal/em_compositional/rom_bind.py."
     }
     set tables [regexp -all -inline -line {^// table (\S+) md5 ([0-9a-f]{32}) rows \d+$} $head]
