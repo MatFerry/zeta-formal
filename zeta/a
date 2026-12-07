@@ -1,8 +1,11 @@
-dut.invnp2_q at 2  = 87'h0000000000000000000000   expected 87'h0ffff68dc6ae2c94f9c505
-dut.lnn_q at 50    = 96'h000000000000000000000000   expected 96'h00b17217f7d1cf79abc9e3b4
-accepted at 1      = 1'h1
-first out_valid    = 2282   expected 2669 (request at 1, 2668 cycles at M = 2)
-z_re at 2282 = 87'h100009eacdc1be3841aaa7   expected 87'h0ffff0d3ce9215cf34656c
-z_im at 2282 = 87'h10000bfe613a2f6cd79c9e   expected 87'h1fffee9560c82c703b49cc
-offline_certificate.component_word at 2282 = 87'h100009eacdc1be3841aaa7   expected inside 87'h0ffff09eb27e78e4adf9d6 .. 87'h0ffff1843f6964be90fade
-dut.bern_q at 2282 = 87'h0000000000000000000000   expected 87'h1ffff7b60b60b60b60b60b
+
+
+inv_np2_table[0]                   at 1 = 87'h4000000000000000000000   expected 87'h0ffff6ac598a84f7145d95
+u_zeta_rom.inv_np2_table[0]        at 1 = 87'h4000000000000000000000   expected 87'h0ffff6ac598a84f7145d95
+bern_table[0]                      at 1 = 87'h7fffffffffffffffffffff   expected 87'h0ffffdaaaaaaaaaaaaaaab
+u_zeta_rom.bern_table[0]           at 1 = 87'h7fffffffffffffffffffff   expected 87'h0ffffdaaaaaaaaaaaaaaab
+entries[1]                         at 1 = 232'h0000000000000000000000000000000000000000000000000000000000   expected 232'h00b17217f7d1cf79abc9e3b4001c3dc98f7e969bbb2d82160b957fbcf7
+u_zeta_rom.entries[1]              at 1 = 232'h0000000000000000000000000000000000000000000000000000000000   expected 232'h00b17217f7d1cf79abc9e3b4001c3dc98f7e969bbb2d82160b957fbcf7
+dut.u_npow.u_exp.consts[0]         at 1 = 96'h00b17217f7d1cf79abc9e3b4   expected 96'h00b17217f7d1cf79abc9e3b4
+dut.u_npow.u_cexp.tbl[0]           at 1 = 96'h010000000000000000000000   expected 96'h010000000000000000000000
+dut.u_npow.u_cexp.econsts[2]       at 1 = 96'h010000000000000000000000   expected 96'h010000000000000000000000
