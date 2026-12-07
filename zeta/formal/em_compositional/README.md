@@ -223,18 +223,18 @@ JasperGold rerun in which the harness tables load (the three
 `initial` loads or does not find the files is not known.
 
 `ZETA_ROM_BIND=1`, the default for kind `e2e`, removes the dependence on
-either: `formal/em_compositional/rom_bind.py` writes the tables as
-`localparam` arrays inside the modules that drive them, in
-`sim_build/zeta_formal/rom_bind.sv`. The harness instantiates
-`zeta_rom_entries`, `zeta_rom_inv_np2` and `zeta_rom_bern`, one module per
-table; `bind` statements put
+either: `formal/em_compositional/rom_bind.py` writes the tables into
+modules that drive them, in `sim_build/zeta_formal/rom_bind.sv`. The harness
+instantiates `zeta_rom_entries`, `zeta_rom_inv_np2` and `zeta_rom_bern`, one
+module per table, each row its own `assign` with the value written out;
+`bind` statements put
 `zeta_rom_exp_consts` and `zeta_rom_cexp_tables` into `exp_mpf` and
 `cexp_turns`. The define leaves the `initial` blocks out, so each table has
 one driver. `rom_bind.tcl` checks the file against the `.mem` files it lists
 and gives the `analyze` arguments; `run.tcl` (kind `e2e`, snapshots
 included), `run_assume_theorem.tcl` and `run_theorem_vcd.tcl` use it.
 
-Two earlier versions failed on the farm, both with
+Three earlier versions failed on the farm, all with
 `+define+ZETA_ROM_BIND=1` in the run:
 
 1. The tables in a package, `zeta_rom_tables`, and one module
@@ -252,26 +252,30 @@ Two earlier versions failed on the farm, both with
    `bern_table[0] = 87'h7fffffffffffffffffffff`, `entries[1] = 0`), while the
    tables of `exp_mpf` and `cexp_turns`, built the same way, are right.
    JasperGold elaborated that module without its constant assignments.
+3. One module per harness table, each a `localparam` array and a `genvar`
+   loop like the two bound modules. `ap_bern_loaded` (50 rows) was proven;
+   `ap_inv_np2_loaded` (9,081 rows) and `ap_entries_loaded` (9,119 rows)
+   failed at cycle 1. The bound cexp table has 2,049 rows and loads.
 
-The difference between the module that failed and the two that work is size:
-it held all three tables (about 2.9 Mbit of constants, 18,250 assignments),
-the RTL ones hold 24 and 2,073 rows. This version uses one module per table,
-so the next farm run shows whether a single table, `bern` with 50 rows,
-loads on its own. Why JasperGold drops the assignments is not known. The
-generated file carries the line `// rom_bind format 3: ...`; `rom_bind.tcl`
-and `run_point.sh` refuse a file from an earlier version, which has the same
-table lines but does not match this harness, so rerun `rom_bind.py` after
-pulling.
+So JasperGold drops tables written this way somewhere above 2,049 rows,
+without a message; whether the length of the `genvar` loop or the size of
+the `localparam` array is the cause is not known. This version writes the
+three harness tables with neither: one `assign` per row with the value
+written out (under `if (ROWS > i)` for `entries`, which may be a slice). The
+generated file carries the line `// rom_bind format 4: ...`; `rom_bind.tcl`
+and `run_point.sh` refuse a file from an earlier version, which has the
+same table lines but does not match this harness or did not load, so rerun
+`rom_bind.py` after pulling.
 
 `ap_inv_np2_loaded`, `ap_bern_loaded` and `ap_entries_loaded` (block
 `tables_loaded`) assert in every cycle that a row the files hold as nonzero
 (`inv_np2_table[0]`, `bern_table[0]`, `entries[1]` = ln 2) reads as nonzero,
 so an empty harness table now shows as a failure at the first cycle, by
 name, instead of a wrong result thousands of cycles later.
-`check_rom.tcl` reads the tables at cycle 1 of an open trace: the harness
+The assertions do not look at the tables inside `exp_mpf` and `cexp_turns`;
+`check_rom.tcl` reads all of them at cycle 1 of an open trace: the harness
 arrays, the outputs of the three table modules and the tables of `exp_mpf`
 and `cexp_turns`.
-It does not look at the tables inside `exp_mpf` and `cexp_turns`.
 
 The RTL is otherwise unchanged, and simulation keeps the `$readmemh` loads
 unless `ZETA_ROM_BIND=1` is given to `sim/run_point.sh`.
@@ -283,9 +287,9 @@ at M = 2 (2668 cycles) and M = 50 (8908), and the same result when every
 `ZETA_ROM_BIND_NO_MD5=1`), which shows the tables then come from the
 generated modules; with the zeroed files and the `$readmemh` build,
 `ap_inv_np2_loaded`, `ap_bern_loaded` and `ap_entries_loaded` fail at the
-first cycle after reset. Lint elaborates
-the generated tables for a point and for the M = 2 snapshot. JasperGold has not run this version; it ran only the first one,
-described above. Other kinds that use `exp_mpf` or
+first cycle after reset. Lint elaborates the generated tables for a point
+and for the M = 2 snapshot. JasperGold has not run this version; the three
+earlier ones are described above. Other kinds that use `exp_mpf` or
 `cexp_turns` (`unit_npow`, `exp_mpf`, `gram`) still load their tables with
 `$readmemh`.
 
