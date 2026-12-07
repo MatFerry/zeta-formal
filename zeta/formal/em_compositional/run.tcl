@@ -61,8 +61,16 @@ if {$cex_file ne ""} {
     set cex_file [file normalize $cex_file]
 }
 cd [file normalize [file join [file dirname [info script]] ../..]]
-# zeta_md5 and zeta_rom_bind_args (the bound tables, ZETA_ROM_BIND).
+# zeta_md5, zeta_rom_bind_args and zeta_rom_bind_record (the bound tables,
+# ZETA_ROM_BIND).
 source formal/em_compositional/rom_bind.tcl
+# A rom_bind.tcl older than this script (a tree updated file by file)
+# would only fail after the proof, at the record; stop before it.
+foreach zeta_proc {zeta_md5 zeta_rom_bind_args zeta_rom_bind_record} {
+    if {[info commands $zeta_proc] eq ""} {
+        error "formal/em_compositional/rom_bind.tcl is older than run.tcl (it has no $zeta_proc). Update it, with the rest of formal/em_compositional/, from the repository."
+    }
+}
 
 set kind [zeta_env ZETA_KIND ""]
 if {$kind ni {ctrl unit_mul unit_add unit_npow mag e2e gram limb_mul exp_mpf mpf_add mpf_mul dataflow theorem}} {
@@ -918,7 +926,9 @@ proc zeta_write_results {results_dir job} {
     }
     # Which rom_bind.sv the run analyzed, and how it was checked: <job>.rom_bind
     # (removed for a kind without bound tables).
-    zeta_rom_bind_record $results_dir $job
+    if {[catch {zeta_rom_bind_record $results_dir $job} message]} {
+        puts "zeta: could not record the tables: $message"
+    }
     if {[catch {report} message]} {
         puts "zeta: report failed: $message"
     }

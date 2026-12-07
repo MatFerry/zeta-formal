@@ -42,6 +42,13 @@ apply {{zeta_root} {
         # read the initial $readmemh tables as zero. Checked before clear -all,
         # so a missing or stale rom_bind.sv leaves the open session alone.
         source formal/em_compositional/rom_bind.tcl
+        # A rom_bind.tcl older than this script (a tree updated file by file)
+        # would only fail after the proof, at the record; stop before it.
+        foreach zeta_proc {zeta_md5 zeta_rom_bind_args zeta_rom_bind_record} {
+            if {[info commands $zeta_proc] eq ""} {
+                error "formal/em_compositional/rom_bind.tcl is older than run_assume_theorem.tcl (it has no $zeta_proc). Update it, with the rest of formal/em_compositional/, from the repository."
+            }
+        }
         set rom_bind_args [zeta_rom_bind_args]
         file mkdir $results_dir
         clear -all
@@ -93,7 +100,9 @@ apply {{zeta_root} {
             close $out
             file rename -force $temporary $tsv
         } report_error]} { puts "Could not write the JasperGold TSV report ($report_error)." }
-        zeta_rom_bind_record $results_dir assume_theorem
+        if {[catch {zeta_rom_bind_record $results_dir assume_theorem} message]} {
+            puts "zeta: could not record the tables: $message"
+        }
         if {[catch {report} report_error]} { puts "JasperGold report failed ($report_error)." }
         if {[catch {report -csv -include_type -file [file join $results_dir assume_theorem.csv] \
                        -force} report_error]} {
