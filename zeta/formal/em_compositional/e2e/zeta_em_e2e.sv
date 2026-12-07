@@ -433,14 +433,19 @@ module zeta_em_e2e #(
   end
 `endif
   // The tables are constants with nonzero rows 0 (1/39^2, B_2/2!) and 1 of
-  // entries (ln 2). If a tool reads them as zero this fails at once, instead
-  // of a result computed from empty tables failing later.
-  // (A net, not the memory reads, in the assertion: yosys-slang, used by
+  // entries (ln 2). If a tool reads one as zero, its assertion fails at once,
+  // instead of a result computed from empty tables failing later. One
+  // assertion per table, so the report says which.
+  // (Nets, not the memory reads, in the assertions: yosys-slang, used by
   // sim/state_regs.py, does not accept memory reads inside an assertion.)
   if (ENTRY_ROWS > 1) begin : tables_loaded
-    logic nonzero;
-    assign nonzero = inv_np2_table[0] != '0 && bern_table[0] != '0 && entries[1] != '0;
-    ap_tables_loaded: assert property (@(posedge clk) disable iff (!rst_n) nonzero);
+    logic inv_np2_nonzero, bern_nonzero, entries_nonzero;
+    assign inv_np2_nonzero = inv_np2_table[0] != '0;
+    assign bern_nonzero = bern_table[0] != '0;
+    assign entries_nonzero = entries[1] != '0;
+    ap_inv_np2_loaded: assert property (@(posedge clk) disable iff (!rst_n) inv_np2_nonzero);
+    ap_bern_loaded: assert property (@(posedge clk) disable iff (!rst_n) bern_nonzero);
+    ap_entries_loaded: assert property (@(posedge clk) disable iff (!rst_n) entries_nonzero);
   end
   assign {lnn_fx, lnn2pi} = entries[entry_index];
 
