@@ -175,6 +175,9 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_EM_M` | Kind `e2e`: Bernoulli correction terms, 1 to 50 (default 50), the first M rows of `bern.mem`. N keeps the M = 50 rule. The golden words assume 50, so `ZETA_EXPECT_*` and `ZETA_BOX_EXPECT_*` refuse other values; a snapshot file records its own M and `ZETA_SNAPSHOT` must match it. At the first-zero neighbour, M = 2 is 1.3e-8 from the M = 50 result (Verilator). |
 | `ZETA_ROM_BIND` | Kind `e2e`, default `1`: the tables (`entries`, `inv_np2_table`, `bern_table` of the harness, `consts` of `exp_mpf`, `tbl` and `econsts` of `cexp_turns`) come from the constants of `sim_build/zeta_formal/rom_bind.sv` (three modules the harness instantiates, one per table, and modules bound into the two RTL units) instead of the `initial $readmemh` loads (see "Tables in JasperGold"). Write that file with `python3 formal/em_compositional/rom_bind.py` after `gen_tables.py`; `run.tcl` (and `run_assume_theorem.tcl`, `run_theorem_vcd.tcl`, through `rom_bind.tcl`) refuses it, before `clear -all`, when a listed `.mem` file has changed since (tcllib `md5`, `md5sum` or `md5`; `ZETA_ROM_BIND_NO_MD5=1` skips this) or when any line differs from what `rom_bind.py --check` builds from the `.mem` files (run with `ZETA_PYTHON`, default `python3`, which must be Python 3.9 or newer; `ZETA_ROM_BIND_NO_VALUE_CHECK=1` skips this). After the proof the run prints the md5 of the file it analyzed and how it was checked (`zeta: tables analyzed: ...`, just before the report) and writes the same line to `<results>/<job>.rom_bind` (`assume_theorem.rom_bind`, `theorem_vcd.rom_bind` for the two launchers); `summarize.py` lists them. `run_suite.tcl` keeps these settings and `ZETA_PYTHON` fixed across its cases. `0` restores the `$readmemh` loads. |
 | `ZETA_RH_PATH`, `ZETA_PATH_STEPS`, `ZETA_PATH_CANDIDATE_T` | Kind `e2e`: the Newton path from a start point in the input box to a candidate grid point (see "RH path"). `ZETA_PATH_STEPS` is the number of moves, 1 to 16 (default 4); `ZETA_PATH_CANDIDATE_T=32'h<t_raw>` enables `ap_path_one_candidate`. Needs `ZETA_SIGMA_HI <= 32'h0000fffe` and `ZETA_EPS_EXP <= -10`, the full entry table and no other mode. |
+| `ZETA_PATH_PLAN` | With `ZETA_RH_PATH=1` and `ZETA_PATH_CANDIDATE_T`: stage 3 of the split path proof (see "Split path proof"). The datapath is replaced by `zeta_path_oracle`, which `rh_path_plan.py oracle` writes to `sim_build/zeta_compositional/path_oracle/<job>.sv` from the plan after checking that the plan's settings line is this run's (thresholds, M, moves, candidate, box and the md5 of the bound tables, which must be on with the row check). |
+| `ZETA_EXPECT_EM_M` | The M that `ZETA_EXPECT_RE/IM` were made with (default 50); it must equal `ZETA_EM_M`. The point jobs of a path plan set it to the plan's M. |
+| `ZETA_CEX_LOOP`, `ZETA_CEX_SKIP_RADIUS`, `ZETA_CEX_FILE` | Kind `e2e`, point and window runs: collect up to `ZETA_CEX_LOOP` counterexamples of `ap_small_implies_near_half` (see "Listing the counterexamples"). Each one is assumed never to be requested again, written to `ZETA_CEX_FILE` (default `<results>/<job>.cex.tsv`, tied to the settings it was made with), and the property is proved again; the last status goes to `<job>.final.tsv`. `ZETA_CEX_SKIP_RADIUS=<r>` excludes the square of r raw steps around each one. |
 | `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
 | `ZETA_ELABORATE_OPTIONS` | Extra `elaborate` options |
@@ -200,10 +203,11 @@ both epsilon exponents, `ZETA_EXPECT_RE/IM`, and the box and certificate setting
 every case. Values of
 these exported in the shell are ignored during the suite. Change them with
 the `gen_jobs.py` options. `ZETA_EM_M`, `ZETA_RH_PATH`, `ZETA_PATH_STEPS`,
-`ZETA_PATH_CANDIDATE_T` and `ZETA_ASSUME_SYMMETRY` are cleared in the same
-way, and `gen_jobs.py` emits none of them: suite cases run at M = 50 without
-the path mode or the symmetry assumption unless a hand-written `jobs.tsv`
-line sets them. Use `run.tcl`, `run_rh.tcl` or `run_rh_path.tcl` for a single
+`ZETA_PATH_CANDIDATE_T`, `ZETA_PATH_PLAN`, `ZETA_EXPECT_EM_M` and
+`ZETA_ASSUME_SYMMETRY` are cleared in the same way, and `gen_jobs.py` emits
+none of them: suite cases run at M = 50 without the path mode or the symmetry
+assumption unless a `jobs.tsv` line sets them (the manifest of a path plan
+does). The counterexample loop (`ZETA_CEX_*`) is for single runs. Use `run.tcl`, `run_rh.tcl` or `run_rh_path.tcl` for a single
 case with those settings. The other variables apply to every case.
 
 ## Tables in JasperGold
@@ -613,6 +617,72 @@ product also contains the cosine of the Hardy phase difference. Connecting
 the packed result to a sign change requires a positive phase cosine and a
 bound on numerical error that preserves the sign.
 
+## Listing the counterexamples
+
+`ap_small_implies_near_half` has many counterexamples at a loose epsilon, and
+JasperGold reports one per proof. `ZETA_CEX_LOOP=<n>` in `run.tcl` (set by
+`run_rh.tcl`) lists them:
+
+1. prove the properties once, with no exclusion, and write `<job>.tsv` and
+   `<job>.csv`: every property on a first run, every property but the
+   assertion itself on a continued run;
+2. if the property fails, read the request of the failing transaction from
+   the trace. The harness is built with `ZETA_CEX_WITNESS=1`, which adds the
+   registers `cex_witness.sigma` and `cex_witness.t`. They are read with
+   `visualize -get_value <signal> <cycle> -radix hex` at the last cycle of the
+   trace, and the read is accepted only if `out_valid` and `below_eps` are 1
+   at that cycle and `sigma_latched` agrees with the witness;
+3. add the assumption that this point is never requested, and append the
+   point to `<results>/<job>.cex.tsv` (`0x<sigma_raw>`, a tab, `0x<t_raw>`);
+4. prove the property again, until it no longer fails or n points were found;
+5. write its last status, the number of exclusions and the reason the loop
+   stopped to `<job>.final.tsv`.
+
+The list is read at the start and its points are excluded before the property
+is proved, so a second run continues the first. Its second line records the
+settings it was made with (both epsilon exponents, the symmetry assumption,
+M, the radius, the box, the md5 of the bound tables (`rom=`, `readmemh`
+without them), `ZETA_ASSUME_MUL` and `ZETA_RESET_ZERO`); under other settings the run stops and asks for
+the file to be moved aside. A point can be added by hand if it is one that
+can fail: inside the box, outside the sigma tolerance, and not ruled out by
+the symmetry assumption. With `ZETA_CEX_SKIP_RADIUS=<r>` the square of r raw
+steps around each point is excluded, which gives about one point per zero
+instead of all of them.
+
+The status in `<job>.final.tsv` says what the list is worth. `proven` means no
+trace that avoids the listed points (and, with the radius, their squares)
+fails the property, on the part of the box the assumptions allow: with
+`ZETA_ASSUME_SYMMETRY=1` the left half from t = 10 up is not checked. `cex`
+means the loop stopped early, at the limit or on a trace it could not use, and
+counterexamples remain. `ar_cex` means a trace on an abstraction was reported
+and not read. Unprocessed, processing or error means nothing is known. Any
+other status, such as `undetermined`, means only that no further
+counterexample was found within the bound or time reached. `<job>.tsv` and
+`<job>.csv` are from step 1: in a continued run the property itself is not
+proved there and shows as not processed, and the row of the first run is
+replaced. A `<job>.final.tsv` left by an earlier run is deleted when a run
+starts. A counterexample is at least one request deep
+(`98 + 55*N + 130*M` cycles). With a bounded engine the shallowest ones, at
+the lowest heights, are expected first; that order has not been observed.
+
+The loop stops with a message, and leaves the list as it is, when the trace
+cannot be read, when the cycle read is not the failing one, or when the point
+read is one that cannot fail or is already listed. None of this has been run
+in JasperGold from here: the `visualize`, `assume` and `prove -property`
+commands, the `max_length` and `min_length` fields taken as the failing
+cycle, and the status words other than `proven` and `cex` are as remembered
+or as described by the tool's help. If `-radix hex` is refused the value is
+read with `-radix 16`, without a radix, and at last one bit at a time, always
+at the same explicit cycle: a fallback to the tool's default frame could pair
+a value of another cycle with the others (the tool's default frame is used
+only when the property gives no cycle length, and then for every field). If
+every form is refused the stop message quotes each command and JasperGold's
+answer.
+
+To spread the heights over hosts, give each host its own window
+(`ZETA_T_LO`, `ZETA_T_HI`) and job name; `run_rh.tcl` derives the job name,
+and so the list file, from the window.
+
 ## RH path
 
 `ap_small_implies_near_half` is the RH property in SVA form: a result with
@@ -671,6 +741,79 @@ Expected: requests at `(0x8001, 0xe227d)`, its probe `(0x8002, 0xe227d)`,
 A path needs two requests per move and one or two at the end, so from reset
 it is three to four transactions deep (about 8,000 to 10,700 cycles at the
 first zero with `ZETA_EM_M=2`).
+
+### Split path proof
+
+Proved in one piece (`stage full`), the path is three transactions of 2,668
+cycles from reset with the start free in the box. The first farm run
+(2026-12-07, `path_report`) covered every path cover within minutes but left
+every path assertion undetermined after two hours, BMC at about 143 cycles.
+`run_rh_path.tcl` therefore also runs it in three stages, iterating over the
+counterexamples instead of the whole box:
+
+1. `stage cex`: the same box as a window run (no path) with the
+   counterexample loop on `ap_small_implies_near_half` (see "Listing the
+   counterexamples"). It writes `<results>/rh_path_t<t_cand>_r<r>_m<M>_cex.cex.tsv`,
+   every off-line point of the box with a small RTL result, and the last
+   status in `.final.tsv`: `proven` means the list is complete. Only this
+   stage is symbolic, and it is one transaction deep.
+2. `rh_path_plan.py plan`, where Verilator runs: one build of the path
+   harness over the box (`run_point.sh` with `ZETA_PATH_BOX`; the start comes
+   from `+zeta_sigma`/`+zeta_t`, `ZETA_SIM_STARTS`) walks the path from every
+   listed start and records each request and its RTL word. It refuses a list
+   made with other settings (thresholds, M, box, tables, `ZETA_ASSUME_MUL`,
+   `ZETA_RESET_ZERO`, a skip radius or the symmetry assumption) and a listed
+   start that is not a counterexample in Verilator. `--final` is required: it
+   must be the loop's `.final.tsv` for this list (the status of
+   `ap_small_implies_near_half`, the same settings, as many exclusions as the
+   list has points), and its status must be `proven`;
+   `--allow-incomplete` accepts another and marks the plan `INCOMPLETE`. It
+   writes
+   `formal/em_compositional/rh_path/t<t_cand>_r<r>_s<steps>_m<M>/`:
+   `plan.tsv` (settings, the list's md5 and last status, each start with
+   where its walk ended, each requested point with its word) and the
+   manifest, `jobs.tsv` and `expected.tsv`, with outcomes from the same runs.
+   Commit the directory.
+3. `stage plan`: `run_suite.tcl` on that manifest.
+   - One point job per requested point (stage 2): from reset at that point,
+     `ap_matches_golden` (`ZETA_EXPECT_RE/IM`, `ZETA_EXPECT_EM_M`) proves the
+     RTL gives the listed word, with the usual e2e assertions. In a walk the
+     word is used after requests at other points; the from-reset proof covers
+     that, because the datapath registers without a reset are free at the
+     start of the proof and those with one (states, strobes, valid pipes)
+     are back at their reset values whenever the top accepts a request. So
+     every job runs with `ZETA_RESET_ZERO=0` and `ZETA_ASSUME_MUL=0`, which
+     the manifest sets, and `stage plan` keeps those, `ZETA_SNAPSHOT` and
+     `ZETA_ELABORATE_OPTIONS` from leaking in from the session.
+   - One walk job (stage 3, `ZETA_PATH_PLAN`): the path harness with
+     `euler_maclaurin_top` replaced by `zeta_path_oracle`, which answers each
+     request with the listed word once the harness's entry and Bernoulli
+     streams are done (46 cycles a request at the first zero instead of
+     2,668), asserts that every request is a listed point
+     (`ap_oracle_hit`), and assumes the start is a listed one
+     (`a_oracle_start`). The path assertions are then about 140 cycles deep.
+
+   Compare with `summarize.py <results>`.
+
+Together: every off-line point of the box with a small RTL result is listed
+(as far as the stage-1 status says), the walk from each one uses only words
+the RTL is proved to give (if every point job is proven), and every such
+walk ends on the line at `t_cand` (the walk job). The walk is the harness's
+heuristic, checked on proven words; it is not a proof that a zero is there
+(that is the sign-change and certificate runs), and nothing is said outside
+the box. The point jobs run from reset at one point each; whether they close
+unbounded was not known when this was written (the from-reset neighbour run
+before the bound tables did not). If they do not, the snapshot method of
+"Starting from a simulated state" proves the same word from a simulated
+state 200 cycles back, with that caveat.
+
+Checked here, not in JasperGold: with a two-point list (0x8001 and 0x7fff at
+0xe227d), the plan step ran in 36 s (one build, both walks, four distinct
+requests, the 0x8001 word equal to the M = 2 neighbour result above); the
+oracle harness in Verilator walks the same requests with the same words and
+ends on the same candidate, and a start not in the list trips
+`a_oracle_start`; the stage-1 list's settings line is accepted by the plan
+step; lint elaborates the oracle configuration.
 
 ## Finite-width interval exclusion
 

@@ -19,6 +19,20 @@
 // prints each request and stops a few cycles after the path ends.
 // ZETA_SIM_VCD="<path>" dumps every signal of the run to that VCD file (see
 // trace_snapshot.py). The off-line certificate mode accepts one request only.
+// +zeta_sigma=<hex> and +zeta_t=<hex> replace ZETA_SIGMA_LO and ZETA_T_LO as
+// the point driven, so one build over a box runs every start in it (run_point.sh,
+// ZETA_PATH_BOX and ZETA_SIM_STARTS).
+// With ZETA_PATH_ORACLE (the stage-3 oracle in place of the datapath) the
+// datapath's own counters are not there; they print as 0.
+`ifdef ZETA_PATH_ORACLE
+  `define TB_DUT_STATE 0
+  `define TB_ENTRY_CNT 0
+  `define TB_BERN_CNT 0
+`else
+  `define TB_DUT_STATE dut.dut.state
+  `define TB_ENTRY_CNT dut.dut.u_ctrl_checker.entry_cnt
+  `define TB_BERN_CNT dut.dut.u_ctrl_checker.bern_cnt
+`endif
 module tb_point;
   localparam int unsigned RESULTS = `ZETA_SIGN_BOX ? 6 : `ZETA_CERTIFY_OFFLINE ? 1 : 2;
   // Six requests at N_MAX = 9118 need up to 6 * (7000 + 60 * N_MAX) cycles
@@ -31,6 +45,13 @@ module tb_point;
   logic clk = 0, rst_n = 0;
   logic [31:0] sigma_raw = 0, t_raw = 0;
   int unsigned results = 0, cycle = 0, last = 0, done_at = 0;
+  logic [31:0] point_sigma = `ZETA_SIGMA_LO, point_t = `ZETA_T_LO;
+  initial begin
+    if ($value$plusargs("zeta_sigma=%h", point_sigma))
+      $display("START sigma_raw=%h", point_sigma);
+    if ($value$plusargs("zeta_t=%h", point_t))
+      $display("START t_raw=%h", point_t);
+  end
 
   zeta_em_e2e dut (.*);
 
@@ -50,8 +71,8 @@ module tb_point;
 
   always @(negedge clk) begin
     if (rst_n && dut.start_ready) begin
-      sigma_raw = `ZETA_SIGMA_LO;
-      t_raw     = `ZETA_T_LO;
+      sigma_raw = point_sigma;
+      t_raw     = point_t;
     end else begin
       sigma_raw = $urandom;
       t_raw     = $urandom;
@@ -66,7 +87,7 @@ module tb_point;
                results, MAX_CYCLES, dut.path_moves, dut.path_probe, dut.n_latched);
       else
         $fatal(1, "Only %0d of %0d results after %0d cycles (N=%0d, state=%0d)",
-               results, RESULTS, MAX_CYCLES, dut.n_latched, dut.dut.state);
+               results, RESULTS, MAX_CYCLES, dut.n_latched, `TB_DUT_STATE);
     end
     if (`ZETA_RH_PATH && dut.out_valid)
       $display("PATH request sigma_raw=%h t_raw=%h probe=%b move=%0d",
@@ -75,7 +96,7 @@ module tb_point;
       $display("RESULT %0d latency=%0d N=%0d z_re=%h z_im=%h below_eps=%b sigma_steps_from_half=%0d ovf=%b unf=%b entry_beats=%0d bern_beats=%0d cycle=%0d",
                results, cycle - last, dut.n_latched, dut.z_re, dut.z_im, dut.below_eps,
                dut.sigma_delta_raw, dut.ovf, dut.unf,
-               dut.dut.u_ctrl_checker.entry_cnt, dut.dut.u_ctrl_checker.bern_cnt, cycle);
+               `TB_ENTRY_CNT, `TB_BERN_CNT, cycle);
       last <= cycle;
       results <= results + 1;
       if (!`ZETA_RH_PATH && results == RESULTS - 1) done_at <= cycle;

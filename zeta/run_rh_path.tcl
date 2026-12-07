@@ -55,11 +55,37 @@
 # em_m is ZETA_EM_M. 2 was checked against 50 at the first zero only; use 50
 # elsewhere. A request takes 98 + 55*N + 130*M cycles (2,668 here), so a path
 # with path_steps = 1 is about 8,000 cycles deep from reset.
+#
+# stage selects what runs:
+#   full  the path above in one proof, start free in the box (the first farm
+#         run of 2026-12-07 covered every cover but left every path assertion
+#         undetermined after two hours: three transactions from reset);
+#   cex   stage 1 of the split proof: the same box as a window run (no path)
+#         with the counterexample loop of run.tcl on ap_small_implies_near_half
+#         (cex_max new ones per run; sourcing again continues the list). It
+#         writes <results>/rh_path_<...>_cex.cex.tsv and, with the last status
+#         of the assertion (proven: the list is complete), .final.tsv;
+#   plan  stages 2 and 3: runs the manifest in
+#         formal/em_compositional/rh_path/t<t_cand>_r<radius_exp>_s<path_steps>_m<em_m>/
+#         with run_suite.tcl: one job per point the walks request (the RTL
+#         gives the listed word, from reset) and one walk job on those words
+#         (the datapath replaced by them). Write that directory where Verilator
+#         runs, from the stage-1 list:
+#           python3 formal/em_compositional/rh_path_plan.py plan \
+#               --cex-list <results>/rh_path_..._cex.cex.tsv \
+#               --final <results>/rh_path_..._cex.final.tsv
+#         (with the same t_cand, radius_exp, path_steps and em_m), and commit
+#         it. Then compare with python3 formal/em_compositional/summarize.py <results>.
 apply {{zeta_root} {
+    set stage full
     set t_cand 0xe227d
     set radius_exp 1
     set path_steps 1
     set em_m 2
+    set cex_max 1000
+    if {$stage ni {full cex plan}} {
+        error "stage must be full, cex or plan, got '$stage'"
+    }
 
     set t_int [expr {$t_cand >> 16}]
     set slope_bits [expr {$t_int < 256 ? 1 : $t_int < 4096 ? 2 : 3}]
@@ -70,6 +96,70 @@ apply {{zeta_root} {
     }
     set t_lo [expr {max(0, $t_cand - $half_box)}]
     set t_hi [expr {min(0x7fffffff, $t_cand + $half_box)}]
+    set name [format "t%08x_r%d_s%d_m%d" $t_cand $radius_exp $path_steps $em_m]
+    if {$stage eq "plan"} {
+        # Stages 2 and 3, from the committed plan directory.
+        set plan_dir [file join $zeta_root formal em_compositional rh_path $name]
+        foreach file {plan.tsv jobs.tsv expected.tsv} {
+            if {![file isfile [file join $plan_dir $file]]} {
+                error "Missing [file join $plan_dir $file]. Run stage cex, then rh_path_plan.py plan (see the header)."
+            }
+        }
+        # The jobs pin the abstractions themselves; these keep a value left
+        # in the session from reaching the suite, and run_suite.tcl's own
+        # ZETA_RESULTS_DIR from outliving it.
+        set plan_env [list ZETA_MANIFEST_DIR $plan_dir ZETA_ASSUME_MUL 0 ZETA_RESET_ZERO 0 \
+                          ZETA_SNAPSHOT {} ZETA_ELABORATE_OPTIONS {}]
+        set plan_saved {}
+        foreach key [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR] {
+            if {[info exists ::env($key)]} { dict set plan_saved $key $::env($key) }
+        }
+        dict for {key value} $plan_env { set ::env($key) $value }
+        set point_dir [pwd]
+        set code [catch {uplevel #0 [list source [file join $zeta_root formal em_compositional run_suite.tcl]]} \
+                      point_message point_options]
+        foreach key [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR] { unset -nocomplain ::env($key) }
+        dict for {key value} $plan_saved { set ::env($key) $value }
+        cd $point_dir
+        if {$code} {
+            return -options $point_options $point_message
+        }
+        # Stop here: the full path below is another stage.
+        return $point_message
+    }
+    if {$stage eq "cex"} {
+        # Stage 1: the box as a window run with the counterexample loop. The
+        # list's settings line must match what rh_path_plan.py computes.
+        set point_config [list \
+            ZETA_KIND e2e \
+            ZETA_JOB [format "rh_path_t%08x_r%d_m%d_cex" $t_cand $radius_exp $em_m] \
+            ZETA_RH_PATH 0 \
+            ZETA_PATH_STEPS {} \
+            ZETA_PATH_CANDIDATE_T {} \
+            ZETA_PATH_PLAN {} \
+            ZETA_CEX_LOOP $cex_max \
+            ZETA_CEX_SKIP_RADIUS 0 \
+            ZETA_ASSUME_SYMMETRY 0 \
+            ZETA_ASSUME_MUL 0 \
+            ZETA_RESET_ZERO 0 \
+            ZETA_EM_M $em_m \
+            ZETA_EPS_EXP $eps_exp \
+            ZETA_EPS_FROM_RE_ONEHALF_EXP -16 \
+            ZETA_SIGMA_LO [format "32'h%08x" [expr {0x8000 - $half_box}]] \
+            ZETA_SIGMA_HI [format "32'h%08x" [expr {0x8000 + $half_box}]] \
+            ZETA_T_LO [format "32'h%08x" $t_lo] \
+            ZETA_T_HI [format "32'h%08x" $t_hi] \
+            ZETA_CERTIFY_OFFLINE 0 \
+            ZETA_SIGN_BOX 0 \
+            ZETA_SYMBOLIC_BOX 0 \
+            ZETA_SNAPSHOT {} \
+            ZETA_ENTRY_ROWS {} \
+            ZETA_EXPECT_RE {} \
+            ZETA_EXPECT_IM {} \
+            ZETA_EXPECT_EM_M {} \
+            ZETA_BOX_EXPECT_RE {} \
+            ZETA_BOX_EXPECT_IM {}]
+    } else {
     set point_config [list \
         ZETA_KIND e2e \
         ZETA_JOB [format "rh_path_t%08x_r%d_s%d%s" $t_cand $radius_exp $path_steps \
@@ -91,8 +181,14 @@ apply {{zeta_root} {
         ZETA_ENTRY_ROWS {} \
         ZETA_EXPECT_RE {} \
         ZETA_EXPECT_IM {} \
+        ZETA_PATH_PLAN {} \
+        ZETA_CEX_LOOP {} \
+        ZETA_CEX_SKIP_RADIUS {} \
+        ZETA_CEX_FILE {} \
+        ZETA_EXPECT_EM_M {} \
         ZETA_BOX_EXPECT_RE {} \
         ZETA_BOX_EXPECT_IM {}]
+    }
     set point_saved {}
     foreach {key value} $point_config {
         if {[info exists ::env($key)]} {

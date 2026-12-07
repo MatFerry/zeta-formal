@@ -121,6 +121,35 @@ check "e2e off-line certificate M=2" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 -DZETA
     "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
 check "e2e symmetry assume" zeta_em_e2e -DZETA_ASSUME_SYMMETRY=1 \
     "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+# A point job of a path plan: words made at M = 2 (ZETA_EXPECT_EM_M).
+check "e2e point M=2 golden" zeta_em_e2e "-DZETA_SIGMA_LO=32'h00008001" "-DZETA_SIGMA_HI=32'h00008001" \
+    "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
+    -DZETA_EM_M=2 -DZETA_EXPECT_EM_M=2 "-DZETA_EXPECT_RE=87'h0ffff0d3ce9215cf34656c" \
+    "-DZETA_EXPECT_IM=87'h1fffee9560c82c703b49cc" "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e counterexample witness" zeta_em_e2e -DZETA_CEX_WITNESS=1 -DZETA_ASSUME_SYMMETRY=1 \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+# Stage 3 of the split path proof: the datapath replaced by a path oracle,
+# written by rh_path_plan.py oracle from a two-point plan made up here.
+oracle_dir=$(mktemp -d)
+trap 'rm -f "$log"; rm -rf "$oracle_dir"' EXIT
+oracle_settings="eps_exp=-14 eps1_exp=-16 em_m=2 path_steps=1 t_cand=0x000e227d sigma=0x00007ff8..0x00008008 t=0x000e2275..0x000e2285 rom=00000000000000000000000000000000"
+{
+    printf '# settings: %s\n' "$oracle_settings"
+    printf 'start\t0x00008003\t0x000e227d\tconverged\t1\t0x00008000\t0x000e227d\n'
+    printf "word\t0x00008003\t0x000e227d\t87'h0ffff0d3ce9215cf34656c\t87'h1fffee9560c82c703b49cc\t1\t0\t0\n"
+    printf "word\t0x00008004\t0x000e227d\t87'h0ffff0d3ce9215cf34656c\t87'h1fffee9560c82c703b49cc\t0\t0\t0\n"
+} > "$oracle_dir/plan.tsv"
+if python3 $comp/rh_path_plan.py oracle --plan "$oracle_dir/plan.tsv" --out "$oracle_dir/oracle.sv" \
+        --settings "$oracle_settings" > /dev/null; then
+    check "e2e RH path oracle" zeta_em_e2e -DZETA_RH_PATH=1 -DZETA_PATH_ORACLE=1 -DZETA_PATH_STEPS=1 \
+        -DZETA_EM_M=2 -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
+        "-DZETA_PATH_CANDIDATE_T=32'h000e227d" \
+        "-DZETA_SIGMA_LO=32'h00007ff8" "-DZETA_SIGMA_HI=32'h00008008" \
+        "-DZETA_T_LO=32'h000e2275" "-DZETA_T_HI=32'h000e2285" \
+        "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv "$oracle_dir/oracle.sv"
+else
+    printf 'FAIL  rh_path_plan.py oracle\n'; failed=1
+fi
 check "e2e RH path box" zeta_em_e2e -DZETA_RH_PATH=1 -DZETA_PATH_STEPS=1 -DZETA_EM_M=2 \
     -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
     "-DZETA_PATH_CANDIDATE_T=32'h000e227d" \

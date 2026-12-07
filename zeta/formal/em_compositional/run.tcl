@@ -54,6 +54,12 @@ if {$proofgrid_tcl ne ""} {
 }
 set results_dir [file normalize [zeta_env ZETA_RESULTS_DIR \
     [file join [file dirname [info script]] ../../sim_build/zeta_compositional/results]]]
+# A relative ZETA_CEX_FILE is relative to where the run was started, like
+# ZETA_RESULTS_DIR.
+set cex_file [zeta_env ZETA_CEX_FILE ""]
+if {$cex_file ne ""} {
+    set cex_file [file normalize $cex_file]
+}
 cd [file normalize [file join [file dirname [info script]] ../..]]
 # zeta_md5 and zeta_rom_bind_args (the bound tables, ZETA_ROM_BIND).
 source formal/em_compositional/rom_bind.tcl
@@ -90,6 +96,8 @@ set clock_command {clock clk}
 # Signals cut after elaboration (free values), for the abstracted multipliers.
 set stopat_signals {}
 set reset_command {reset -expression {!rst_n}}
+# Counterexample enumeration, kind e2e only (see ZETA_CEX_LOOP below).
+set cex_loop 0
 
 switch -- $kind {
     ctrl {
@@ -147,7 +155,10 @@ switch -- $kind {
         # a candidate grid point (the "RH path" block of e2e/zeta_em_e2e.sv).
         # ZETA_PATH_STEPS (1 to 16, default 4) bounds the moves, and
         # ZETA_PATH_CANDIDATE_T=32'h<t_raw> names the one height every
-        # counterexample in the box must end on.
+        # counterexample in the box must end on. ZETA_PATH_PLAN=<plan.tsv>
+        # (stage 3 of the split path proof, rh_path_plan.py) replaces the
+        # datapath by the plan's words: zeta_path_oracle, written below.
+        set path_plan [zeta_env ZETA_PATH_PLAN ""]
         if {$rh_path} {
             foreach name {
                 ZETA_ENTRY_ROWS ZETA_EXPECT_RE ZETA_EXPECT_IM ZETA_BOX_EXPECT_RE ZETA_BOX_EXPECT_IM
@@ -168,8 +179,11 @@ switch -- $kind {
                 }
                 lappend defines "+define+ZETA_PATH_CANDIDATE_T=$path_candidate"
             }
+            if {$path_plan ne "" && $path_candidate eq ""} {
+                error "ZETA_PATH_PLAN needs ZETA_PATH_CANDIDATE_T, the height the plan was made for"
+            }
         } else {
-            foreach name {ZETA_PATH_STEPS ZETA_PATH_CANDIDATE_T} {
+            foreach name {ZETA_PATH_STEPS ZETA_PATH_CANDIDATE_T ZETA_PATH_PLAN} {
                 if {[zeta_env $name ""] ne ""} {
                     error "$name needs ZETA_RH_PATH=1"
                 }
@@ -233,9 +247,30 @@ switch -- $kind {
             }
             lappend defines +define+ZETA_ASSUME_SYMMETRY=1
         }
+        # ZETA_CEX_LOOP=<n>: collect up to n counterexamples of
+        # ap_small_implies_near_half, excluding each one found and proving
+        # again (the "counterexample enumeration" block further down).
+        # ZETA_CEX_FILE is the list, read at the start and appended to, default
+        # <results>/<job>.cex.tsv; it records the settings it was made with
+        # and is refused under others. ZETA_CEX_SKIP_RADIUS=<r> excludes the
+        # square of r raw steps around each one instead of the point alone.
+        set cex_loop [zeta_int_env ZETA_CEX_LOOP 0]
+        set cex_radius [zeta_int_env ZETA_CEX_SKIP_RADIUS 0]
+        if {$cex_loop < 0 || $cex_radius < 0 || $cex_radius > 65535} {
+            error "ZETA_CEX_LOOP must be 0 or more and ZETA_CEX_SKIP_RADIUS between 0 and 65535"
+        }
+        if {$cex_loop} {
+            if {$sign_box + $symbolic_box + $certify_offline + $rh_path > 0} {
+                error "ZETA_CEX_LOOP applies to point and window runs only"
+            }
+            lappend defines +define+ZETA_CEX_WITNESS=1
+        } elseif {$cex_radius != 0 || $cex_file ne ""} {
+            error "ZETA_CEX_SKIP_RADIUS and ZETA_CEX_FILE need ZETA_CEX_LOOP"
+        }
         set eps_exp [zeta_int_env ZETA_EPS_EXP -16]
         lappend defines "+define+ZETA_EPS_EXP=$eps_exp"
-        lappend defines "+define+ZETA_EPS_FROM_RE_ONEHALF_EXP=[zeta_int_env ZETA_EPS_FROM_RE_ONEHALF_EXP $eps_exp]"
+        set eps1_exp [zeta_int_env ZETA_EPS_FROM_RE_ONEHALF_EXP $eps_exp]
+        lappend defines "+define+ZETA_EPS_FROM_RE_ONEHALF_EXP=$eps1_exp"
         set entry_rows [zeta_env ZETA_ENTRY_ROWS ""]
         if {$entry_rows ne ""} {
             set entry_rows [zeta_int_env ZETA_ENTRY_ROWS 0]
@@ -300,12 +335,25 @@ switch -- $kind {
         }
         # ZETA_EM_M: Bernoulli correction terms, 1 to 50 (default 50). The
         # golden words were made with 50; a snapshot file records its own M.
+        # ZETA_EXPECT_EM_M names the M that ZETA_EXPECT_RE/IM were made with
+        # (default 50; the words of a path plan give theirs); it must be this
+        # run's.
         set em_m [zeta_int_env ZETA_EM_M 50]
         if {$em_m < 1 || $em_m > 50} {
             error "ZETA_EM_M must be between 1 and 50, got '$em_m'"
         }
+        set expect_em_m [zeta_int_env ZETA_EXPECT_EM_M 50]
+        if {[zeta_env ZETA_EXPECT_EM_M ""] ne "" && [zeta_env ZETA_EXPECT_RE ""] eq ""} {
+            error "ZETA_EXPECT_EM_M applies to ZETA_EXPECT_RE/IM"
+        }
+        if {[zeta_env ZETA_EXPECT_RE ""] ne ""} {
+            if {$expect_em_m != $em_m} {
+                error "ZETA_EXPECT_RE/IM were made with M = $expect_em_m (ZETA_EXPECT_EM_M); this run has ZETA_EM_M=$em_m"
+            }
+            lappend defines +define+ZETA_EXPECT_EM_M=$expect_em_m
+        }
         if {$em_m != 50} {
-            foreach name {ZETA_EXPECT_RE ZETA_EXPECT_IM ZETA_BOX_EXPECT_RE ZETA_BOX_EXPECT_IM} {
+            foreach name {ZETA_BOX_EXPECT_RE ZETA_BOX_EXPECT_IM} {
                 if {[zeta_env $name ""] ne ""} {
                     error "$name was made with ZETA_EM_M=50; unset it or use ZETA_EM_M=50"
                 }
@@ -325,6 +373,29 @@ switch -- $kind {
             } else {
                 lappend extra_sources $rom_bind_arg
             }
+        }
+        if {$path_plan ne ""} {
+            if {[zeta_int_env ZETA_ASSUME_MUL 0] || [zeta_int_env ZETA_RESET_ZERO 0]} {
+                error "ZETA_PATH_PLAN needs ZETA_ASSUME_MUL=0 and ZETA_RESET_ZERO=0, as its point jobs"
+            }
+            # The plan must be the one made for this box, these thresholds and
+            # these tables (rh_path_plan.py compares the two lines).
+            if {$::zeta_rom_bind_md5 eq "" || $::zeta_rom_bind_mode ne "every row checked against the .mem files"} {
+                error "ZETA_PATH_PLAN needs ZETA_ROM_BIND=1 with the row check: the plan names the tables its words were made with"
+            }
+            set path_settings [format \
+                "eps_exp=%d eps1_exp=%d em_m=%d path_steps=%d t_cand=0x%08x sigma=0x%08x..0x%08x t=0x%08x..0x%08x rom=%s" \
+                $eps_exp $eps1_exp $em_m $path_steps [zeta_hex_value ZETA_PATH_CANDIDATE_T $path_candidate 32] \
+                $sigma_lo $sigma_hi $t_lo $t_hi $::zeta_rom_bind_md5]
+            set oracle_file sim_build/zeta_compositional/path_oracle/$job.sv
+            set python [zeta_env ZETA_PYTHON python3]
+            if {[catch {exec $python $here/rh_path_plan.py oracle --plan $path_plan \
+                            --out $oracle_file --settings $path_settings 2>@1} answer]} {
+                error "No zeta_path_oracle for $path_plan: $answer"
+            }
+            puts "zeta: $answer"
+            lappend defines +define+ZETA_PATH_ORACLE=1
+            lappend extra_sources $oracle_file
         }
         set top zeta_em_e2e
         if {[zeta_int_env ZETA_RESET_ZERO 0]} {
@@ -515,6 +586,9 @@ if {$snapshot ne ""} {
     if {$rh_path} {
         error "ZETA_SNAPSHOT holds one request's state; it cannot start a ZETA_RH_PATH run"
     }
+    if {$cex_loop} {
+        error "ZETA_CEX_LOOP runs from reset on zeta_em_e2e; it cannot start from ZETA_SNAPSHOT"
+    }
     set snapshot [file normalize $snapshot]
     if {![file isfile $snapshot]} {
         error "Snapshot file does not exist: $snapshot"
@@ -587,6 +661,8 @@ set prove_time_limit [zeta_env ZETA_PROVE_TIME_LIMIT ""]
 file mkdir $results_dir
 close [open [file join $results_dir $job.tsv.[pid].tmp] w]
 file delete [file join $results_dir $job.tsv.[pid].tmp]
+# The last status of an earlier counterexample loop does not describe this run.
+file delete [file join $results_dir $job.final.tsv]
 
 puts "zeta job $job (kind $kind): $defines"
 clear -all
@@ -616,10 +692,6 @@ set prove_options {}
 if {$prove_time_limit ni {"" none}} {
     set prove_options [list -time_limit $prove_time_limit]
 }
-prove -all {*}$prove_options
-
-# ---- results -----------------------------------------------------------------
-# One line per property: job, property, type, status, trace length, time.
 proc zeta_property_field {property field} {
     if {[catch {get_property_info -property $property -list $field} value] &&
         [catch {get_property_info $property -list $field} value]} {
@@ -632,29 +704,393 @@ proc zeta_property_field {property field} {
     return [string map [list "\t" " " "\n" " "] $value]
 }
 
-if {[catch {
-    set properties [get_property_list]
-    set tsv [file join $results_dir $job.tsv]
-    set temp_tsv $tsv.[pid].tmp
-    set out [open $temp_tsv w]
-    foreach property $properties {
-        puts $out [join [list $job $property \
-            [zeta_property_field $property type] \
-            [zeta_property_field $property status] \
-            [zeta_property_field $property min_length] \
-            [zeta_property_field $property time]] "\t"]
+# ---- counterexample enumeration (ZETA_CEX_LOOP) ------------------------------
+# ap_small_implies_near_half fails at every off-line point with a small
+# result. The loop proves it, reads the request of the failing transaction
+# from the trace (the cex_witness registers of the harness), assumes that
+# point is never requested, writes it to the list, and proves again, until
+# the property no longer fails or the limit is reached. The list is read at
+# the start, so a run continues where an earlier one stopped.
+#
+# Results. Before any exclusion exists the properties are proved once and
+# <job>.tsv and <job>.csv are written. On a first run that is every property.
+# On a continued run (a list with points) it is every property but the
+# assertion itself, whose row there is then not processed: it is proved only
+# after the exclusions. Its last status, with the exclusions in force, goes to
+# <job>.final.tsv together with the reason the loop stopped.
+#
+# What that last status means. "proven": no trace that avoids the listed
+# points (with a radius, their squares) fails the property, on the part of the
+# box the assumptions allow (with ZETA_ASSUME_SYMMETRY the left half from
+# t = 10 up is not checked). "cex": the loop stopped early and counterexamples
+# remain. "ar_cex": a trace on an abstraction was reported and not read.
+# Unprocessed, processing, error or no answer: nothing is known. Anything else
+# (undetermined): no further one was found within the bound or time reached.
+#
+# None of the JasperGold commands of this block has been run from here. What
+# is assumed about the tool: the failing cycle is the property's max_length,
+# else its min_length; "visualize -get_value <signal> <cycle> -radix hex"
+# gives the value at that cycle; a new assumption resets earlier results. The
+# forms tried, in order: -radix hex, -radix 16, no radix, and at last one bit
+# at a time, all at the same explicit cycle (the tool's default frame only
+# when no cycle length is known, and then for every field). A read is
+# accepted only if out_valid and below_eps are 1 in it and sigma_latched
+# agrees with the witness; otherwise the loop stops with a message.
+proc zeta_cex_exclude {index sigma t radius} {
+    if {$radius == 0} {
+        set condition [format "sigma_input == 32'h%08x && t_input == 32'h%08x" $sigma $t]
+    } else {
+        set condition [format \
+            "sigma_input >= 32'h%08x && sigma_input <= 32'h%08x && t_input >= 32'h%08x && t_input <= 32'h%08x" \
+            [expr {max(0, $sigma - $radius)}] [expr {min(0xffffffff, $sigma + $radius)}] \
+            [expr {max(0, $t - $radius)}] [expr {min(0xffffffff, $t + $radius)}]]
     }
-    close $out
-    file rename -force $temp_tsv $tsv
-} message]} {
-    puts "zeta: could not write [file join $results_dir $job.tsv]: $message"
+    set expression "!(accepted && $condition)"
+    if {[catch {assume -name zeta_cex_skip_$index $expression} first] &&
+        [catch {assume $expression} second]} {
+        error "could not add the exclusion assumption '$expression': $first / $second"
+    }
 }
-# Which rom_bind.sv the run analyzed, and how it was checked: <job>.rom_bind
-# (removed for a kind without bound tables).
-zeta_rom_bind_record $results_dir $job
-if {[catch {report} message]} {
-    puts "zeta: report failed: $message"
+
+# The value in a "visualize -get_value" reply: its last word (a reply over
+# several cycles is taken to end with the last one). A word that names its own
+# base as Verilog does (32'h..., 1'b1) is taken as it is; a bare word is read
+# in the radix that was asked for; 0x... and 0b... are accepted next, and a
+# bare 0 or 1 for one bit. Anything else, unknown bits (x, z) included, is an
+# error.
+proc zeta_cex_parse {reply width radix} {
+    set words [regexp -all -inline {[^\s{}",;=]+} $reply]
+    set word [string map {_ {}} [lindex $words end]]
+    set base ""
+    set digits ""
+    if {[regexp {^(?:\d+)?'[sS]?([bBoOdDhH])([0-9a-fA-F]+)$} $word -> letter digits]} {
+        set base [string tolower $letter]
+    } elseif {$radix ne "" && [regexp {^[0-9a-fA-F]+$} $word]} {
+        set base $radix
+        set digits $word
+    } elseif {[regexp {^0[xX]([0-9a-fA-F]+)$} $word -> digits]} {
+        set base h
+    } elseif {[regexp {^0[bB]([01]+)$} $word -> digits]} {
+        set base b
+    } elseif {$width == 1 && $word in {0 1}} {
+        set base b
+        set digits $word
+    }
+    set pattern [dict get {b {^[01]+$} o {^[0-7]+$} d {^[0-9]+$} h {^[0-9a-fA-F]+$} "" {^$}} $base]
+    if {$base eq "" || ![regexp $pattern $digits]} {
+        error "unexpected value '[string trim $reply]'"
+    }
+    switch -- $base {
+        b { set value [expr 0b$digits] }
+        o { set value [expr 0o$digits] }
+        d { scan $digits %lld value }
+        h { set value [expr 0x$digits] }
+    }
+    if {$value < 0 || $value >= (1 << $width)} {
+        error "value '[string trim $reply]' does not fit $width bit(s)"
+    }
+    return $value
 }
-if {[catch {report -csv -include_type -file [file join $results_dir $job.csv] -force} message]} {
-    puts "zeta: report -csv failed: $message"
+
+# One signal of the open trace at one cycle ("" for the cycle: not given).
+# With a cycle, only forms that name it are tried: a fallback to the tool's
+# default frame could pair a value of another cycle with the others read
+# here. Without one, every read uses the default frame.
+proc zeta_cex_value {signal width cycle} {
+    set forms {}
+    foreach where [list [expr {$cycle eq "" ? {} : [list $cycle]}]] {
+        if {$width > 1} {
+            lappend forms [list h [list visualize -get_value $signal {*}$where -radix hex]]
+            lappend forms [list h [list visualize -get_value $signal {*}$where -radix 16]]
+        }
+        lappend forms [list "" [list visualize -get_value $signal {*}$where]]
+    }
+    set messages {}
+    foreach form $forms {
+        lassign $form radix command
+        if {[catch {uplevel #0 $command} reply]} {
+            lappend messages "'$command': $reply"
+        } elseif {[catch {zeta_cex_parse $reply $width $radix} value]} {
+            lappend messages "'$command': $value"
+        } else {
+            return $value
+        }
+    }
+    if {$width > 1} {
+        # Last resort: one bit at a time, which no radix can change.
+        set value 0
+        for {set bit [expr {$width - 1}]} {$bit >= 0} {incr bit -1} {
+            if {[catch {zeta_cex_value [format {%s[%d]} $signal $bit] 1 $cycle} digit]} {
+                lappend messages $digit
+                error "could not read $signal from the trace: [join $messages { / }]"
+            }
+            set value [expr {($value << 1) | $digit}]
+        }
+        return $value
+    }
+    error "could not read $signal from the trace: [join $messages { / }]"
+}
+
+proc zeta_cex_read {target} {
+    if {[catch {visualize -violation -property $target} first] &&
+        [catch {visualize -violation -property $target -new_window} second]} {
+        error "could not open the trace of $target: $first / $second"
+    }
+    # The failing cycle is taken to be the last one of the trace.
+    set cycles {}
+    foreach field {max_length min_length} {
+        set length [zeta_property_field $target $field]
+        if {[string is integer -strict $length] && $length >= 1 && $length ni $cycles} {
+            lappend cycles $length
+        }
+    }
+    if {![llength $cycles]} {
+        set cycles [list ""]
+    }
+    set tried {}
+    foreach cycle $cycles {
+        set out_valid [zeta_cex_value out_valid 1 $cycle]
+        set below_eps [zeta_cex_value below_eps 1 $cycle]
+        if {$out_valid && $below_eps} {
+            set sigma [zeta_cex_value cex_witness.sigma 32 $cycle]
+            set t [zeta_cex_value cex_witness.t 32 $cycle]
+            set latched [zeta_cex_value sigma_latched 32 $cycle]
+            if {$latched != $sigma} {
+                error [format "sigma_latched 0x%08x differs from cex_witness.sigma 0x%08x at cycle %s" \
+                    $latched $sigma $cycle]
+            }
+            return [list $sigma $t]
+        }
+        lappend tried "cycle [expr {$cycle eq "" ? "not given" : $cycle}]: out_valid $out_valid, below_eps $below_eps"
+    }
+    error "the cycle read is not the failing cycle ([join $tried {; }])"
+}
+
+proc zeta_cex_target {} {
+    set matches {}
+    foreach property [get_property_list] {
+        if {[string match *ap_small_implies_near_half $property]} {
+            lappend matches $property
+        }
+    }
+    if {[llength $matches] != 1} {
+        error "expected one ap_small_implies_near_half property, found [llength $matches]"
+    }
+    return [lindex $matches 0]
+}
+
+# Why a point cannot be a counterexample of this run; "" if it can. The
+# limits are {sigma_lo sigma_hi t_lo t_hi eps1_exp assume_symmetry}, passed in
+# because run.tcl may be sourced inside a procedure (run_rh.tcl does).
+proc zeta_cex_reject {sigma t limits} {
+    lassign $limits sigma_lo sigma_hi t_lo t_hi eps1_exp assume_symmetry
+    if {$sigma < $sigma_lo || $sigma > $sigma_hi || $t < $t_lo || $t > $t_hi} {
+        return "outside the input box"
+    }
+    set tolerance [expr {$eps1_exp <= -16 ? 1 : $eps1_exp >= 16 ? (1 << 32) : (1 << ($eps1_exp + 16))}]
+    if {abs($sigma - 32768) < $tolerance} {
+        return "within the sigma tolerance of the line"
+    }
+    if {$assume_symmetry && $sigma < 32768 && $t >= 655360} {
+        return "ruled out by the symmetry assumption"
+    }
+    return ""
+}
+
+# One line per property: job, property, type, status, trace length, time.
+proc zeta_write_results {results_dir job} {
+    if {[catch {
+        set properties [get_property_list]
+        set tsv [file join $results_dir $job.tsv]
+        set temp_tsv $tsv.[pid].tmp
+        set out [open $temp_tsv w]
+        foreach property $properties {
+            puts $out [join [list $job $property \
+                [zeta_property_field $property type] \
+                [zeta_property_field $property status] \
+                [zeta_property_field $property min_length] \
+                [zeta_property_field $property time]] "\t"]
+        }
+        close $out
+        file rename -force $temp_tsv $tsv
+    } message]} {
+        puts "zeta: could not write [file join $results_dir $job.tsv]: $message"
+    }
+    # Which rom_bind.sv the run analyzed, and how it was checked: <job>.rom_bind
+    # (removed for a kind without bound tables).
+    zeta_rom_bind_record $results_dir $job
+    if {[catch {report} message]} {
+        puts "zeta: report failed: $message"
+    }
+    if {[catch {report -csv -include_type -file [file join $results_dir $job.csv] -force} message]} {
+        puts "zeta: report -csv failed: $message"
+    }
+}
+
+if {!$cex_loop} {
+    prove -all {*}$prove_options
+    zeta_write_results $results_dir $job
+} else {
+    if {$cex_file eq ""} {
+        set cex_file [file join $results_dir $job.cex.tsv]
+    }
+    file mkdir [file dirname $cex_file]
+    # The list belongs to one configuration: its second line records it.
+    # The tables and abstractions are part of it: a list found on other
+    # tables, or with the multipliers cut, says nothing about this design.
+    set cex_rom [expr {![info exists ::zeta_rom_bind_mode] ? "unknown" :
+                       $::zeta_rom_bind_mode eq "ZETA_ROM_BIND=0" ? "readmemh" :
+                       $::zeta_rom_bind_md5 eq "" ? "unknown" : $::zeta_rom_bind_md5}]
+    set cex_settings [format \
+        "# settings: eps_exp=%d eps1_exp=%d symmetry=%d em_m=%d radius=%d sigma=0x%08x..0x%08x t=0x%08x..0x%08x rom=%s assume_mul=%d reset_zero=%d" \
+        $eps_exp $eps1_exp $assume_symmetry $em_m $cex_radius $sigma_lo $sigma_hi $t_lo $t_hi \
+        $cex_rom $assume_mul [zeta_int_env ZETA_RESET_ZERO 0]]
+    set cex_limits [list $sigma_lo $sigma_hi $t_lo $t_hi $eps1_exp $assume_symmetry]
+    set cex_seen [dict create]
+    set cex_loaded {}
+    set cex_text ""
+    if {[file isfile $cex_file]} {
+        set cex_in [open $cex_file r]
+        set cex_text [read $cex_in]
+        close $cex_in
+    }
+    if {[string trim $cex_text] eq ""} {
+        # No list yet (or an empty file): start one.
+        set cex_out [open $cex_file w]
+        puts $cex_out "# Counterexamples of ap_small_implies_near_half, job $job: sigma_raw, t_raw."
+        puts $cex_out $cex_settings
+        close $cex_out
+    } else {
+        # Every settings line must be this run's, and there must be one.
+        set cex_found ""
+        foreach line [split $cex_text "\n"] {
+            set line [string trim $line]
+            if {[string match "# settings:*" $line] && ($cex_found eq "" || $line ne $cex_settings)} {
+                set cex_found $line
+            }
+        }
+        if {$cex_found ne $cex_settings} {
+            error "The list $cex_file was made with other settings.\n  file: [expr {$cex_found eq "" ? "(no settings line)" : $cex_found}]\n  run:  $cex_settings\nMove it aside, or name another list with ZETA_CEX_FILE."
+        }
+        foreach line [split $cex_text "\n"] {
+            set line [string trim $line]
+            if {$line eq "" || [string index $line 0] eq "#"} continue
+            if {![regexp {^0x([0-9a-fA-F]{1,8})\s+0x([0-9a-fA-F]{1,8})$} $line -> sigma_hex t_hex]} {
+                error "Bad line in $cex_file: '$line' (expected 0x<sigma_raw> 0x<t_raw>)"
+            }
+            set cex_point [list [expr 0x$sigma_hex] [expr 0x$t_hex]]
+            set cex_reason [zeta_cex_reject {*}$cex_point $cex_limits]
+            if {$cex_reason ne ""} {
+                error "Point '$line' of $cex_file is $cex_reason: the list is not of this run"
+            }
+            if {[dict exists $cex_seen $cex_point]} continue
+            dict set cex_seen $cex_point 1
+            lappend cex_loaded $cex_point
+        }
+        if {$cex_text ne "" && [string index $cex_text end] ne "\n"} {
+            set cex_out [open $cex_file a]
+            puts $cex_out ""
+            close $cex_out
+        }
+    }
+    set cex_target [zeta_cex_target]
+
+    # The properties once, before any exclusion (a new assumption is taken
+    # to reset the results). On a continued run the target is left for after
+    # the exclusions, so the first listed point is not found again.
+    if {![llength $cex_loaded]} {
+        prove -all {*}$prove_options
+    } else {
+        set cex_others {}
+        foreach property [get_property_list] {
+            if {$property ne $cex_target &&
+                ![string match -nocase *assum* [zeta_property_field $property type]]} {
+                lappend cex_others $property
+            }
+        }
+        if {[catch {prove -property $cex_others {*}$prove_options} message]} {
+            puts "zeta: prove -property on the other properties failed ($message); proving all of them without the exclusions"
+            prove -all {*}$prove_options
+        }
+    }
+    zeta_write_results $results_dir $job
+
+    set cex_total 0
+    set cex_new 0
+    set cex_stop ""
+    if {[catch {
+        foreach cex_point $cex_loaded {
+            zeta_cex_exclude $cex_total {*}$cex_point $cex_radius
+            incr cex_total
+        }
+        if {$cex_total} {
+            puts "zeta: $cex_total point(s) from [file tail $cex_file] excluded"
+            prove -property [list $cex_target] {*}$prove_options
+        }
+        while {1} {
+            set cex_status [string tolower [string trim [zeta_property_field $cex_target status]]]
+            if {$cex_status eq "proven"} {
+                set cex_stop "proven: no trace that avoids the $cex_total listed point(s)[expr {$cex_radius ? " and the squares of $cex_radius raw step(s) around them" : ""}] fails the property"
+                break
+            } elseif {$cex_status eq "ar_cex"} {
+                set cex_stop "status ar_cex: the trace is of an abstraction, not of the design, and was not read"
+                break
+            } elseif {$cex_status in {"" ? unprocessed processing error}} {
+                set cex_stop "the property has no usable status ('$cex_status'): nothing is known about further counterexamples"
+                break
+            } elseif {$cex_status ne "cex"} {
+                set cex_stop "status $cex_status: no further counterexample was found within the bound or time reached"
+                break
+            }
+            if {$cex_new >= $cex_loop} {
+                set cex_stop "the limit ZETA_CEX_LOOP=$cex_loop was reached with the property still failing"
+                break
+            }
+            if {[catch {zeta_cex_read $cex_target} cex_point]} {
+                set cex_stop "the trace could not be read: $cex_point"
+                break
+            }
+            lassign $cex_point cex_sigma cex_t
+            # A wrong read shows here: the point must be one that can fail,
+            # and a new one.
+            set cex_reason [zeta_cex_reject $cex_sigma $cex_t $cex_limits]
+            if {$cex_reason eq "" && [dict exists $cex_seen $cex_point]} {
+                set cex_reason "already excluded"
+            }
+            if {$cex_reason ne ""} {
+                set cex_stop [format "the point read from the trace, 0x%08x 0x%08x, is %s" \
+                    $cex_sigma $cex_t $cex_reason]
+                break
+            }
+            zeta_cex_exclude $cex_total $cex_sigma $cex_t $cex_radius
+            dict set cex_seen $cex_point 1
+            set cex_out [open $cex_file a]
+            puts $cex_out [format "0x%08x\t0x%08x" $cex_sigma $cex_t]
+            close $cex_out
+            incr cex_total
+            incr cex_new
+            puts [format "zeta: counterexample %d: sigma_raw 0x%08x t_raw 0x%08x" $cex_total $cex_sigma $cex_t]
+            prove -property [list $cex_target] {*}$prove_options
+        }
+    } message]} {
+        set cex_stop "error: $message"
+    }
+    puts "zeta: counterexample loop stopped: $cex_stop"
+    puts "zeta: $cex_new new, $cex_total excluded in all, listed in $cex_file"
+
+    # The target with the exclusions in force.
+    if {[catch {
+        set final [file join $results_dir $job.final.tsv]
+        set out [open $final.[pid].tmp w]
+        puts $out [join [list $job $cex_target \
+            [zeta_property_field $cex_target status] \
+            [zeta_property_field $cex_target min_length] \
+            [zeta_property_field $cex_target time] \
+            "exclusions=$cex_total" "new=$cex_new" [string range $cex_settings 2 end] \
+            [string map [list "\t" " " "\n" " "] $cex_stop]] "\t"]
+        close $out
+        file rename -force $final.[pid].tmp $final
+    } message]} {
+        puts "zeta: could not write [file join $results_dir $job.final.tsv]: $message"
+    }
 }

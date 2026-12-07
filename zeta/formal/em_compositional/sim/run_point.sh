@@ -25,6 +25,11 @@
 # each request and the candidate it ends on. ZETA_PATH_STEPS (1 to 16, default
 # 4) bounds the moves; ZETA_PATH_CANDIDATE_T=<t_raw hex> enables
 # ap_path_one_candidate. It needs sigma_raw <= 0xfffe and ZETA_EPS_EXP <= -10.
+# ZETA_PATH_BOX="<sigma_raw hex> <t_raw hex>" (with ZETA_RH_PATH=1) builds the
+# harness over the box from the arguments to this corner, as the formal path
+# runs do. ZETA_SIM_STARTS=<file> (lines "<sigma_raw hex> <t_raw hex>") then
+# runs that one build once per line, from that start, each run after a
+# "START <sigma> <t>" line (rh_path_plan.py reads them).
 # ZETA_SIM_VCD=<absolute path> dumps every signal to that VCD (trace_snapshot.py).
 # ZETA_EM_M=<1..50> sets the number of Bernoulli terms (default 50); the golden
 # words and trace_replay.py assume 50, so ZETA_EXPECT_* and ZETA_BOX_EXPECT_*
@@ -38,7 +43,7 @@
 # --check), as run.tcl does (ZETA_ROM_BIND_NO_MD5=1 and
 # ZETA_ROM_BIND_NO_VALUE_CHECK=1 skip those).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,39p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,44p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -169,12 +174,37 @@ if [[ ${ZETA_RH_PATH:-0} == 1 ]]; then
         path+=("-DZETA_PATH_CANDIDATE_T=32'h$candidate")
         path_tag+=_$candidate
     fi
+    if [[ -n ${ZETA_PATH_BOX:-} ]]; then
+        read -r sigma_hi t_hi extra <<<"$ZETA_PATH_BOX"
+        sigma_hi=${sigma_hi#0x}
+        t_hi=${t_hi#0x}
+        if [[ -n ${extra:-} || ! $sigma_hi =~ ^[0-9a-fA-F]{1,8}$ || ! $t_hi =~ ^[0-9a-fA-F]{1,8}$ ]] ||
+           (( 16#$sigma_hi <= 16#$sigma || 16#$sigma_hi > 0xfffe ||
+              16#$t_hi <= 16#$t || 16#$t_hi >= 0x80000000 )); then
+            printf 'ZETA_PATH_BOX must be "<sigma_raw hex> <t_raw hex>" above the low corner on both axes, sigma <= 0xfffe\n' >&2
+            exit 2
+        fi
+        printf -v sigma_hi '%08x' "$((16#$sigma_hi))"
+        printf -v t_hi '%08x' "$((16#$t_hi))"
+        path_tag+=_box_${sigma_hi}_${t_hi}
+    fi
+elif [[ -n ${ZETA_PATH_BOX:-} ]]; then
+    printf 'ZETA_PATH_BOX needs ZETA_RH_PATH=1\n' >&2
+    exit 2
 elif [[ ${ZETA_RH_PATH:-0} != 0 ]]; then
     printf 'ZETA_RH_PATH must be 0 or 1\n' >&2
     exit 2
 elif [[ -n ${ZETA_PATH_STEPS:-}${ZETA_PATH_CANDIDATE_T:-} ]]; then
     printf 'ZETA_PATH_STEPS and ZETA_PATH_CANDIDATE_T need ZETA_RH_PATH=1\n' >&2
     exit 2
+fi
+
+if [[ -n ${ZETA_SIM_STARTS:-} ]]; then
+    # A fixed point folds the inputs to constants: the plusargs would be ignored.
+    if [[ -z ${ZETA_PATH_BOX:-} || -n ${ZETA_SIM_VCD:-} || ! -r $ZETA_SIM_STARTS ]]; then
+        printf 'ZETA_SIM_STARTS needs ZETA_PATH_BOX, no ZETA_SIM_VCD, and a readable file\n' >&2
+        exit 2
+    fi
 fi
 
 trace=()
@@ -280,11 +310,38 @@ verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTIT
 args=(+verilator+error+limit+1000)
 if [[ $# == 3 ]]; then args+=(+verilator+rand+reset+2 "+verilator+seed+$3"); fi
 printf 'POINT sigma_raw=0x%s t_raw=0x%s EPS=2^%s sigma_tolerance=2^%s\n' "$sigma" "$t" "$eps_exp" "$sigma_eps_exp"
-status=0
-output=$("$build/sim" "${args[@]}" 2>&1) || status=$?
-printf '%s\n' "$output" | grep -v -e '^- ' -e '^-Info' || true
-if (( status != 0 )); then exit "$status"; fi
-if grep -q '%Error' <<<"$output"; then
+if [[ -z ${ZETA_SIM_STARTS:-} ]]; then
+    status=0
+    output=$("$build/sim" "${args[@]}" 2>&1) || status=$?
+    printf '%s\n' "$output" | grep -v -e '^- ' -e '^-Info' || true
+    if (( status != 0 )); then exit "$status"; fi
+    if grep -q '%Error' <<<"$output"; then
+        printf 'At least one assertion fired, see the %%Error lines above.\n' >&2
+        exit 3
+    fi
+    exit 0
+fi
+# One run of the same build per start.
+fired=0
+while read -r start_sigma start_t extra || [[ -n ${start_sigma:-} ]]; do
+    [[ -z ${start_sigma:-} || $start_sigma == \#* ]] && continue
+    start_sigma=${start_sigma#0x}
+    start_t=${start_t#0x}
+    if [[ -n ${extra:-} || ! $start_sigma =~ ^[0-9a-fA-F]{1,8}$ || ! ${start_t:-} =~ ^[0-9a-fA-F]{1,8}$ ]]; then
+        printf 'Bad line in %s: expected "<sigma_raw hex> <t_raw hex>"\n' "$ZETA_SIM_STARTS" >&2
+        exit 2
+    fi
+    printf 'START %08x %08x\n' "$((16#$start_sigma))" "$((16#$start_t))"
+    status=0
+    output=$("$build/sim" "${args[@]}" "+zeta_sigma=$start_sigma" "+zeta_t=$start_t" 2>&1) || status=$?
+    printf '%s\n' "$output" | grep -v -e '^- ' -e '^-Info' || true
+    if (( status != 0 )); then
+        printf 'The run from %s %s stopped with status %s\n' "$start_sigma" "$start_t" "$status" >&2
+        exit "$status"
+    fi
+    if grep -q '%Error' <<<"$output"; then fired=1; fi
+done < "$ZETA_SIM_STARTS"
+if (( fired )); then
     printf 'At least one assertion fired, see the %%Error lines above.\n' >&2
     exit 3
 fi

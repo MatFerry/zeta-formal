@@ -82,9 +82,28 @@
 `ifndef ZETA_ASSUME_SYMMETRY
   `define ZETA_ASSUME_SYMMETRY 0
 `endif
+// ZETA_CEX_WITNESS=1 adds two registers holding the request of the transaction
+// in flight (cex_witness.sigma, cex_witness.t), for the counterexample loop of
+// run.tcl (ZETA_CEX_LOOP) to read from a trace. Point and window runs only;
+// off by default so that the register list of the snapshot tools is unchanged.
+`ifndef ZETA_CEX_WITNESS
+  `define ZETA_CEX_WITNESS 0
+`endif
 // Moves the path may make before it stops on the point it has reached.
 `ifndef ZETA_PATH_STEPS
   `define ZETA_PATH_STEPS 4
+`endif
+// ZETA_PATH_ORACLE=1 (with ZETA_RH_PATH=1, set by run.tcl for ZETA_PATH_PLAN)
+// replaces euler_maclaurin_top by zeta_path_oracle, generated from a path
+// plan by formal/em_compositional/rh_path_plan.py oracle: it answers each
+// request with the RTL word listed for that point (each one proved by its own
+// stage-2 job), asserts that every request is listed (ap_oracle_hit), and
+// assumes the start is one of the listed counterexamples. The walk then takes
+// a few dozen cycles per request instead of thousands.
+`ifdef ZETA_PATH_ORACLE
+  `define ZETA_HAS_PATH_ORACLE 1
+`else
+  `define ZETA_HAS_PATH_ORACLE 0
 `endif
 // ZETA_PATH_CANDIDATE_T=32'h<t_raw>: the one height every path from the start
 // set must end on (ap_path_one_candidate). Unset, the candidate is only covered.
@@ -101,6 +120,10 @@
   `define ZETA_HAS_BOX_EXPECT 0
   `define ZETA_BOX_EXPECT_RE '0
   `define ZETA_BOX_EXPECT_IM '0
+`endif
+// ZETA_EXPECT_EM_M: the M the ZETA_EXPECT_* words were made with (default 50).
+`ifndef ZETA_EXPECT_EM_M
+  `define ZETA_EXPECT_EM_M 50
 `endif
 `ifdef ZETA_EXPECT_RE
   `define ZETA_HAS_EXPECT 1
@@ -148,7 +171,9 @@ module zeta_em_e2e #(
     parameter logic [86:0] CERT_RTL_HI = `ZETA_CERT_RTL_HI,
     parameter logic [86:0] CERT_ERROR = `ZETA_CERT_ERROR,
     parameter bit ASSUME_SYMMETRY = `ZETA_ASSUME_SYMMETRY,
+    parameter bit CEX_WITNESS = `ZETA_CEX_WITNESS,
     parameter bit RH_PATH = `ZETA_RH_PATH,
+    parameter bit PATH_ORACLE = `ZETA_HAS_PATH_ORACLE,
     parameter int PATH_STEPS = `ZETA_PATH_STEPS,
     parameter bit HAS_PATH_CANDIDATE = `ZETA_HAS_PATH_CANDIDATE,
     parameter logic [31:0] PATH_CANDIDATE_T = `ZETA_PATH_CANDIDATE_T
@@ -192,8 +217,8 @@ module zeta_em_e2e #(
   if (M < 1 || M > BERN_ROWS) begin : invalid_em_m
     $error("ZETA_EM_M must be between 1 and 50, the rows of bern.mem");
   end
-  if (M != BERN_ROWS && (HAS_EXPECT || HAS_BOX_EXPECT)) begin : em_m_golden
-    $error("ZETA_EXPECT_* and ZETA_BOX_EXPECT_* golden words were made with ZETA_EM_M=50");
+  if ((HAS_EXPECT && `ZETA_EXPECT_EM_M != M) || (HAS_BOX_EXPECT && M != BERN_ROWS)) begin : em_m_golden
+    $error("ZETA_EXPECT_* were made with ZETA_EXPECT_EM_M and ZETA_BOX_EXPECT_* with ZETA_EM_M=50; this harness has another M");
   end
 
   function automatic int msb_index(input logic [63:0] value);
@@ -319,6 +344,24 @@ module zeta_em_e2e #(
     end
     a_symmetry_functional_equation: assume property (@(posedge clk) disable iff (!rst_n)
         accepted |-> sigma_input >= SIGMA_HALF || t_input < SYMMETRY_T_MIN);
+  end
+
+  // The request behind the result in flight. They change with the accepted
+  // request, so at the cycle of a result they still hold its point.
+  if (CEX_WITNESS) begin : cex_witness
+    logic [31:0] sigma, t;
+    if (BOX_MODE || CERTIFY_OFFLINE || RH_PATH) begin : witness_misuse
+      $error("ZETA_CEX_WITNESS applies to point and window runs only");
+    end
+    always_ff @(posedge clk) begin
+      if (!rst_n) begin
+        sigma <= '0;
+        t <= '0;
+      end else if (accepted) begin
+        sigma <= sigma_input;
+        t <= t_input;
+      end
+    end
   end
 
   // A fixed input is a constant so that its whole cone folds at elaboration.
@@ -503,6 +546,21 @@ module zeta_em_e2e #(
     end
   end
 
+`ifdef ZETA_PATH_ORACLE
+  if (!RH_PATH) begin : oracle_misuse
+    $error("ZETA_PATH_ORACLE needs ZETA_RH_PATH=1");
+  end
+  // Stage 3 of the RH path proof: the listed words instead of the datapath.
+  // The instance keeps the name dut; nothing below looks inside it.
+  zeta_path_oracle dut (
+      .clk, .rst_n, .start_valid, .start_ready,
+      .sigma_in(sigma_input), .t_in(t_input),
+      .entry_ready, .bern_ready, .streams_done(result_matches_pending),
+      .cfg_open(!path_configured),
+      .cfg_sigma(SIGMA_FIXED ? SIGMA_LO : sigma_raw), .cfg_t(T_FIXED ? T_LO : t_raw),
+      .out_valid, .z_re, .z_im, .ovf, .unf
+  );
+`else
   euler_maclaurin_top #(
       .LIMBS(1), .EXPW(EXPW), .PHW(96), .FG(88), .CONSTW(96),
       .TERMS(22), .CTERMS(11),
@@ -517,6 +575,7 @@ module zeta_em_e2e #(
       .bern_valid, .bern_ready, .bern_data,
       .out_valid, .z_re, .z_im, .ovf, .unf
   );
+`endif
 
   zeta_mpf_magnitude #(.WIDTH(WIDTH), .EXPW(EXPW), .EPS_EXP(EPS_EXP)) magnitude (
       .z_re, .z_im, .below_eps

@@ -22,6 +22,33 @@
 # 1 - sigma being no larger for sigma < 1/2; nothing here proves it. Set it to
 # 0 to check both halves.
 #
+# cex_max > 0 turns on the counterexample loop of run.tcl (ZETA_CEX_LOOP): each
+# counterexample found is assumed never to be requested again, written to
+# <results>/<job>.cex.tsv, and the property is proved again, up to cex_max
+# times. The list is read back at the start, so sourcing this file again
+# continues from where the last run stopped; it records eps_exp, eps1_exp,
+# symmetry, em_m, cex_radius and the box, and is refused if any of them has
+# changed. cex_radius > 0 skips the square of that many raw steps around each
+# one, which gives about one per zero instead of all.
+#
+# <job>.tsv and <job>.csv are written before any exclusion: every property on
+# a first run; on a continued run every property but the assertion, whose row
+# is then not processed. The last status of the assertion, with the
+# exclusions in force, is in <job>.final.tsv. There, proven means no trace
+# that avoids the listed points (and their squares) fails, on the part of the
+# box the assumptions allow: with symmetry = 1 the left half from t = 10 up is
+# not checked. cex means the loop stopped early (cex_max reached, or the trace
+# was not read) and more remain. ar_cex means a trace on an abstraction was
+# reported and not read. Unprocessed, processing or error means nothing is
+# known. Any other status (undetermined) means none was found within the
+# bound or time reached. To keep the list elsewhere, set ZETA_CEX_FILE before
+# sourcing.
+#
+# To split the heights over hosts, set the window before sourcing; the job
+# name, and so the list file, follows it (here rh_l000e0000_h000effff):
+#   set ::env(ZETA_T_LO) 32'h000e0000
+#   set ::env(ZETA_T_HI) 32'h000effff
+#
 # em_m is the number of Bernoulli terms, ZETA_EM_M. Keep 50 for the whole
 # domain: the M = 2 error was measured at the first zero only. A request takes
 # up to 10,888+ cycles, so expect a bounded result, not an unbounded proof.
@@ -30,9 +57,28 @@ apply {{zeta_root} {
     set eps_exp -16
     set eps1_exp -16
     set symmetry 1
+    set cex_max 10000
+    set cex_radius 0
+    set job rh
+    if {$em_m != 50} { append job _m$em_m }
+    foreach key {ZETA_T_LO ZETA_T_HI} {
+        if {[info exists ::env($key)] && $::env($key) ne ""} {
+            if {![regexp {^32'h([0-9a-fA-F_]+)$} $::env($key) -> digits]} {
+                error "$key must be a 32'h<hex> literal, got '$::env($key)'"
+            }
+            set digits [string map {_ ""} $digits]
+            if {$digits eq "" || [string length $digits] > 8} {
+                error "$key must be a 32'h<hex> literal, got '$::env($key)'"
+            }
+            append job _[string tolower [string index $key 7]][format %08x 0x$digits]
+        }
+    }
     set point_config [list \
         ZETA_KIND e2e \
-        ZETA_JOB [expr {$em_m == 50 ? "rh" : "rh_m$em_m"}] \
+        ZETA_JOB $job \
+        ZETA_CEX_LOOP $cex_max \
+        ZETA_CEX_SKIP_RADIUS [expr {$cex_max > 0 ? $cex_radius : 0}] \
+        ZETA_CEX_FILE [expr {$cex_max > 0 && [info exists ::env(ZETA_CEX_FILE)] ? $::env(ZETA_CEX_FILE) : ""}] \
         ZETA_EM_M $em_m \
         ZETA_EPS_EXP $eps_exp \
         ZETA_EPS_FROM_RE_ONEHALF_EXP $eps1_exp \
