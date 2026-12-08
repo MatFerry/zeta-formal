@@ -1,190 +1,300 @@
+6.4.Tri: Trace Attempt 457	[58878.91 s]
+6.4.Tri: Trace Attempt 458	[58908.76 s]
+6.4.Tri: Trace Attempt 459	[58936.07 s]
+6.4.Tri: Trace Attempt 460	[58971.05 s]
+6.3.Bcustom1: Trace Attempt 246	[26354.05 s]
+6.4.Tri: Trace Attempt 461	[59012.86 s]
+6.3.Ncustom6: Trace Attempt 333	[26379.98 s]
+6.3.Ncustom6: Trace Attempt 336	[26389.57 s]
+6.3.Ncustom6: Trace Attempt 338	[26394.57 s]
+6.1.Ht: Engine job responsive again after 860s
+6.4.Tri: Trace Attempt 462	[59058.61 s]
+6.4.Tri: Trace Attempt 463	[59093.44 s]
+6.4.Tri: Trace Attempt 464	[59122.46 s]
+6.2.Ht: Trace Attempt 231	[59408.51 s]
+6.4.Bcustom1: WARNING (WPF107): Engine job unresponsive for 609s
+6.4.Bcustom1: Responded 1628 times. Recorded resource consumption:
+   Last recorded data: 611.59s ago
+   Last recorded RSS memory usage: 92.98 GiB, peak 102.34 GiB
+   Last recorded free memory: 624.56 GiB out of 755.01 GiB, nadir 209.12 GiB
+   Last recorded load averages: 29.07 29.04 29.12 (128 cores)
+6.4.Bcustom1: Engine job responsive again after 614s
+6.2.Ht: Trace Attempt 232	[59520.63 s]
+6.4.Bcustom1: Trace Attempt 330	[59325.08 s]
+6.3.Ncustom6: Trace Attempt 341	[26752.42 s]
+6.3.Ncustom6: Trace Attempt 344	[26761.09 s]
+6.3.Ncustom6: Trace Attempt 346	[26767.00 s]
+6.3.Ht: Trace Attempt 253	[59617.29 s]
+6.3.Bcustom1: Trace Attempt 247	[26839.51 s]
+6.4.Bcustom1: Trace Attempt 331	[59481.44 s]
+6.3.Ncustom6: Trace Attempt 349	[26860.40 s]
+6.3.Ncustom6: Trace Attempt 352	[26868.65 s]
+6.3.Bcustom1: Trace Attempt 248	[26882.39 s]
+6.3.Bcustom1: Trace Attempt 249	[27050.69 s]
+6.4.Bcustom1: Trace Attempt 332	[59700.43 s]
+6.4.Ht: Trace Attempt 252	[59937.66 s]
+6.4.Ht: Trace Attempt 253	[59955.61 s]
+6.2.Ht: Trace Attempt 233	[60119.96 s]
+6.3.Ht: Trace Attempt 254	[60439.96 s]
+6.3.Ht: Trace Attempt 255	[60565.04 s]
+6.4.Ht: Trace Attempt 254	[60565.50 s]
+6.4.Tri: Trace Attempt 465	[60379.14 s]
+6.2.Ht: Trace Attempt 234	[60595.72 s]
+6.4.Tri: Trace Attempt 466	[60412.99 s]
+6.4.Tri: Trace Attempt 467	[60448.54 s]
+6.4.Tri: Trace Attempt 468	[60489.46 s]
+6.3.Ht: Trace Attempt 256	[60696.34 s]
+6.4.Tri: Trace Attempt 469	[60529.85 s]
+6.4.Tri: Trace Attempt 470	[60578.39 s]
+6.4.Tri: Trace Attempt 471	[60616.39 s]
+6.3.Bcustom1: Trace Attempt 250	[27994.08 s]
+6.4.Tri: Trace Attempt 472	[60658.61 s]
+6.4.Tri: Trace Attempt 473	[60697.11 s]
+6.4.Tri: Trace Attempt 474	[60734.28 s]
+6.3.Ht: Trace Attempt 257	[60963.78 s]
+6.1.Ht: Trace Attempt 234	[60969.98 s]
+6.4.Tri: Trace Attempt 475	[60772.18 s]
+6.4.Tri: Trace Attempt 476	[60817.40 s]
+6.4.Tri: Trace Attempt 477	[60857.40 s]
+6.4.Tri: Trace Attempt 478	[60902.22 s]
+6.4.Tri: Trace Attempt 479	[60942.75 s]
+6.4.Ht: WARNING (WPF107): Engine job unresponsive for 600s
+6.4.Ht: Responded 1736 times. Recorded resource consumption:
+   Last recorded data: 608.95s ago
+   Last recorded RSS memory usage: 93.94 GiB, peak 102.34 GiB
+   Last recorded free memory: 544.28 GiB out of 755.01 GiB, nadir 110.13 GiB
+   Last recorded load averages: 59.47 61.02 61.66 (128 cores)
+6.4.Ht: Engine job responsive again after 604s
+6.1.Ht: Trace Attempt 235	[61314.24 s]
+6.3.Ht: Trace Attempt 258	[61351.59 s]
+6.1.Ht: Trace Attempt 236	[61490.50 s]
+6.3.Bcustom1: Trace Attempt 251	[28712.85 s]
+6.1.Ht: Trace Attempt 237	[61593.35 s]
+6.3.Bcustom1: Trace Attempt 252	[28764.73 s]
+6.4.Ht: Trace Attempt 255	[61633.91 s]
+6.4.Ht: Trace Attempt 256	[61641.64 s]
+6.4.Ht: Trace Attempt 258	[61658.18 s]
+6.3.Bcustom1: Trace Attempt 253	[28867.67 s]
+6.3.Ht: Trace Attempt 259	[61785.95 s]
+6.3.Bcustom1: Trace Attempt 254	[29024.19 s]
+6.3.Bcustom1: Trace Attempt 255	[29068.17 s]
+6.3.Ht: Trace Attempt 260	[61954.65 s]
+6.2.Ht: Trace Attempt 235	[61969.57 s]
+6.1.Ht: WARNING (WPF107): Engine job unresponsive for 609s
+6.1.Ht: Responded 2001 times. Recorded resource consumption:
+   Last recorded data: 619.47s ago
+   Last recorded RSS memory usage: 85.48 GiB, peak 102.33 GiB
+   Last recorded free memory: 573.56 GiB out of 755.01 GiB, nadir 172.31 GiB
+   Last recorded load averages: 79.18 79.37 79.90 (128 cores)
+6.1.Ht: Engine job responsive again after 655s
+6.3.Ht: WARNING (WPF107): Engine job unresponsive for 600s
+6.3.Ht: Responded 2061 times. Recorded resource consumption:
+   Last recorded data: 610.08s ago
+   Last recorded RSS memory usage: 102.12 GiB, peak 102.35 GiB
+   Last recorded free memory: 357.06 GiB out of 755.01 GiB, nadir 263.36 GiB
+   Last recorded load averages: 52.37 54.32 55.87 (128 cores)
+6.3.Ht: Engine job responsive again after 648s
+6.3.Bcustom1: Trace Attempt 256	[30173.41 s]
+6.1.Ht: Trace Attempt 238	[63105.83 s]
+6.4.Bcustom1: WARNING (WPF107): Engine job unresponsive for 600s
+6.4.Bcustom1: Responded 1771 times. Recorded resource consumption:
+   Last recorded data: 609.05s ago
+   Last recorded RSS memory usage: 101.81 GiB, peak 102.34 GiB
+   Last recorded free memory: 615.25 GiB out of 755.01 GiB, nadir 209.12 GiB
+   Last recorded load averages: 29.01 29.05 29.07 (128 cores)
+6.4.Bcustom1: Engine job responsive again after 667s
+6.4.Ht: Trace Attempt 259	[63289.37 s]
+6.4.Ht: Trace Attempt 260	[63298.49 s]
+6.1.Ht: Trace Attempt 239	[63554.67 s]
+6.1.Ht: Trace Attempt 240	[63747.62 s]
+6.3.Ht: Trace Attempt 261	[63784.61 s]
+6.1.Hp: Interrupted (multi)
+6.2.Tri: Stopped processing property "zeta_em_e2e.ap_result_has_request"	[63625.23 s].
+6.4.Tri: **** INTERRUPTED **** [signal 2]
+6.4.Tri: **** INTERRUPTED **** [signal 2]
+6.4.Tri: Stopped processing property "zeta_em_e2e.ap_result_normalized"	[63625.27 s].
+6.5.Tri: **** INTERRUPTED **** [signal 2]
+6.5.Tri: **** INTERRUPTED **** [signal 2]
+6.5.Tri: Stopped processing property "zeta_em_e2e.small_result.ap_small_implies_near_half"	[63625.24 s].
+6.6.Tri: **** INTERRUPTED **** [signal 2]
 
+**** INTERRUPTED **** [signal 2]
+6.6.Tri: Stopped processing property "zeta_em_e2e.ap_flags_clear"	[63624.56 s].
+6.3.Tri: **** INTERRUPTED **** [signal 2]
+6.3.Tri: **** INTERRUPTED **** [signal 2]
+6.3.Tri: Trace Attempt 425	[9107.02 s]
+6.3.Tri: Stopped processing property "zeta_em_e2e.ap_result_has_request"	[63621.91 s].
+INFO (IIM002): *** Stopping all proof jobs ***
+INFO (IPL005): Received request to exit from the console.
+INFO (IPF144): 6: Initiating shutdown of proof [63826.46 s]
+6.6.Tri: Requesting engine job to terminate
+6.0.Ncustom6: Requesting engine job to terminate
+6.0.Ncustom3: Requesting engine job to terminate
+6.1.Hp: Requesting engine job to terminate
+6.0.Bcustom1: Requesting engine job to terminate
+6.1.Ht: Requesting engine job to terminate
+6.3.Ht: Requesting engine job to terminate
+6.2.Ht: Requesting engine job to terminate
+6.4.Bcustom1: Requesting engine job to terminate
+6.4.Tri: Requesting engine job to terminate
+6.4.Ncustom3: Requesting engine job to terminate
+6.5.Ncustom6: Requesting engine job to terminate
+6.5.Tri: Requesting engine job to terminate
+6.5.N: Requesting engine job to terminate
+6.3.Bcustom1: Requesting engine job to terminate
+6.3.Ncustom3: Requesting engine job to terminate
+6.3.Ncustom6: Requesting engine job to terminate
+6.4.Ht: Requesting engine job to terminate
+6.1.N: Requesting engine job to terminate
+6.2.Tri: Requesting engine job to terminate
+6.3.N: Requesting engine job to terminate
+6.3.Tri: Requesting engine job to terminate
+6.4.N: Requesting engine job to terminate
+6.0.Tri: Requesting engine job to terminate
+6.4.Ncustom6: Requesting engine job to terminate
+6.0.N: Requesting engine job to terminate
+6.2.N: Requesting engine job to terminate
+6.4.Tri: Exited with SIGINT (@ 63826.46 s)
+6.0.Tri: Outbound connection: Broken pipe. Connection state: queued: 1, written: 3207, OPEN node <76> out bad Broken pipe [buf: in +7481<7484 out +7484<8192 { 04 02 0a }] [cache: out +0<63 { 04 02 1c 01 01 df 03 80 fa 01 00 00 01 e8 03 bb 01 9b 07 84 03 64 64 32 33 65 31 30 34 32 30 b3 03 03 5f 31 30 ff ff 03 01 31 f5 02 c1 81 80 82 01 87 03 80 94 eb dc 03 b1 03 24 33 31 65 36 36 }]
+6.5.Tri: Connection already closed for writing
+6.2.Tri: Connection already closed for writing
+6.0.Tri: Outbound connection: Broken pipe. Connection state: queued: 2, written: 3207, OPEN node <76> out bad Broken pipe [buf: in +7481<7486 out +7486<8192 { 04 02 0a 05 0a }] [cache: out +0<63 { 05 02 1c 01 01 df 03 80 fa 01 00 00 01 e8 03 bb 01 9b 07 84 03 64 64 32 33 65 31 30 34 32 30 b3 03 03 5f 31 30 ff ff 03 01 31 f5 02 c1 81 80 82 01 87 03 80 94 eb dc 03 b1 03 24 33 31 65 36 36 }]
+6.5.Ncustom6: Stopped processing property "zeta_em_e2e.ap_result_has_request"	[63621.78 s].
+6.5.Ncustom6: Exited with SIGINT (@ 63826.46 s)
+6.4.N: Stopped processing property "zeta_em_e2e.ap_result_has_request"	[63621.89 s].
+6.4.N: Exited with SIGINT (@ 63826.46 s)
+6.1.Hp: Exited with SIGINT (@ 63826.46 s)
+6.5.Tri: Exited with SIGINT (@ 63826.51 s)
+6.2.Tri: Exited with SIGINT (@ 63826.51 s)
+INFO (IPL014): Waiting for the Tcl-thread to exit.
+INFO: Waiting for proof threads to stop...
+6.6.Tri: Exited with SIGINT (@ 63827.45 s)
+6.3.Tri: Exited with SIGINT (@ 63827.50 s)
+6.0.Ncustom3: LSF: Job name (LSB_JOBNAME): '/sw/cadence/jaspergold/26.09.002/lnx86/bin/jg_proof /home/ferrantm/fpga-zeta-516210a/zeta/rh_path/sessionLogs/session_0/.proofgrid_331772_6_8.bs 9571553 10.51.26.148 37597 0000000006 1218122482 10:1:180:10:30', id (LSB_JOBID): 7774361
+6.0.Ncustom3: Proofgrid shell started at 4124894@ctosx01070(/sw/platform/lsf/10.1/linux2.6-glibc2.3-x86_64/bin/bsub -n %jasper_engine_job_threads -q reg -R "rusage[mem=35000]" -K) jg_331772_ctosx00996_10
+6.0.Tri: Stopped processing property "zeta_em_e2e.ap_result_normalized"	[30981.99 s].
+6.0.Tri: Exited with SIGINT (@ 63827.80 s)
+6.0.Bcustom1: LSF: Job name (LSB_JOBNAME): '/sw/cadence/jaspergold/26.09.002/lnx86/bin/jg_proof /home/ferrantm/fpga-zeta-516210a/zeta/rh_path/sessionLogs/session_0/.proofgrid_331772_6_8.bs 9571553 10.51.26.148 37597 0000000025 1576041132 10:1:180:10:30', id (LSB_JOBID): 7774359
+6.0.Bcustom1: Proofgrid shell started at 656775@ctosx00986(/sw/platform/lsf/10.1/linux2.6-glibc2.3-x86_64/bin/bsub -n %jasper_engine_job_threads -q reg -R "rusage[mem=35000]" -K) jg_331772_ctosx00996_10
+6.0.Ncustom6: LSF: Job name (LSB_JOBNAME): '/sw/cadence/jaspergold/26.09.002/lnx86/bin/jg_proof /home/ferrantm/fpga-zeta-516210a/zeta/rh_path/sessionLogs/session_0/.proofgrid_331772_6_8.bs 9571553 10.51.26.148 37597 0000000019 0217500627 10:1:180:10:30', id (LSB_JOBID): 7774358
+6.0.Ncustom6: Proofgrid shell started at 1274586@ctosx00994(/sw/platform/lsf/10.1/linux2.6-glibc2.3-x86_64/bin/bsub -n %jasper_engine_job_threads -q reg -R "rusage[mem=35000]" -K) jg_331772_ctosx00996_10
+6.0.Ncustom3: Preventing job from starting because proof is shutting down.
+6.0.Ncustom3: Connected successfully after 0.00s.
+6.0.Ncustom3: Interrupted. [0.55 s]
+6.0.Ncustom6: Preventing job from starting because proof is shutting down.
+6.0.Ncustom6: Connected successfully after 0.00s.
+6.0.Ncustom6: Interrupted. [0.24 s]
+6.0.Bcustom1: Preventing job from starting because proof is shutting down.
+6.0.Bcustom1: Connected successfully after 0.00s.
+6.0.Bcustom1: Interrupted. [0.37 s]
+6.1.N: LSF: Job name (LSB_JOBNAME): '/sw/cadence/jaspergold/26.09.002/lnx86/bin/jg_proof /home/ferrantm/fpga-zeta-516210a/zeta/rh_path/sessionLogs/session_0/.proofgrid_331772_6_8.bs 9571553 10.51.26.148 37597 0000000030 2062242727 10:1:180:10:30', id (LSB_JOBID): 7774360
+6.1.N: Proofgrid shell started at 480805@ctosx00991(/sw/platform/lsf/10.1/linux2.6-glibc2.3-x86_64/bin/bsub -n %jasper_engine_job_threads -q reg -R "rusage[mem=35000]" -K) jg_331772_ctosx00996_10
+6.1.N: Preventing job from starting because proof is shutting down.
+6.1.N: Connected successfully after 0.00s.
+6.1.N: Interrupted. [0.07 s]
+6.0.Ncustom6: Sending SIGKILL
+6.0.Ncustom3: Sending SIGKILL
+6.0.Bcustom1: Sending SIGKILL
+6.1.Ht: Sending SIGKILL
+6.3.Ht: Sending SIGKILL
+6.2.Ht: Sending SIGKILL
+6.4.Bcustom1: Sending SIGKILL
+6.4.Ncustom3: Sending SIGKILL
+6.5.N: Sending SIGKILL
+6.3.Bcustom1: Sending SIGKILL
+6.3.Ncustom3: Sending SIGKILL
+6.3.Ncustom6: Sending SIGKILL
+6.4.Ht: Sending SIGKILL
+6.1.N: Sending SIGKILL
+6.3.N: Sending SIGKILL
+6.4.Ncustom6: Sending SIGKILL
+6.0.N: Sending SIGKILL
+6.2.N: Sending SIGKILL
+6.1.N: Terminated by signal SIGKILL (@ 63830.61 s)
+6.0.Bcustom1: Terminated by signal SIGKILL (@ 63830.61 s)
+6.0.Ncustom6: Terminated by signal SIGKILL (@ 63830.61 s)
+6.0.Ncustom3: Terminated by signal SIGKILL (@ 63830.61 s)
+6.0.N: Stopped processing property "zeta_em_e2e.ap_result_normalized"	[63627.66 s].
+6.3.N: Stopped processing property "zeta_em_e2e.small_result.ap_small_implies_near_half"	[63626.61 s].
+6.0.N: Terminated by signal SIGKILL (@ 63831.16 s)
+6.4.Ncustom3: Stopped processing property "zeta_em_e2e.ap_result_has_request"	[63626.97 s].
+6.4.Ncustom3: Terminated by signal SIGKILL (@ 63831.56 s)
+6.4.Bcustom1: Stopped processing property "zeta_em_e2e.ap_result_has_request"	[63627.13 s].
+6.4.Bcustom1: Terminated by signal SIGKILL (@ 63831.56 s)
+6.3.Bcustom1: Stopped processing property "zeta_em_e2e.ap_result_normalized"	[30986.82 s].
+6.3.Bcustom1: Terminated by signal SIGKILL (@ 63831.56 s)
+6.5.N: Stopped processing property "zeta_em_e2e.ap_result_normalized"	[30986.82 s].
+6.5.N: Terminated by signal SIGKILL (@ 63831.56 s)
+6.2.N: Stopped processing property "zeta_em_e2e.ap_result_has_request"	[63630.79 s].
+6.2.N: Terminated by signal SIGKILL (@ 63831.56 s)
+6.4.Ncustom6: Stopped processing property "zeta_em_e2e.small_result.ap_small_implies_near_half"	[63629.70 s].
+6.4.Ncustom6: Terminated by signal SIGKILL (@ 63831.56 s)
+6.3.Ncustom6: Stopped processing property "zeta_em_e2e.ap_result_normalized"	[30986.82 s].
+6.3.Ncustom6: Terminated by signal SIGKILL (@ 63831.56 s)
+6.3.Ncustom3: Stopped processing property "zeta_em_e2e.ap_result_normalized"	[30986.82 s].
+6.3.Ncustom3: Terminated by signal SIGKILL (@ 63831.56 s)
+6.4.Ht: Terminated by signal SIGKILL (@ 63831.56 s)
+6.3.Ht: Terminated by signal SIGKILL (@ 63831.56 s)
+6.2.Ht: Terminated by signal SIGKILL (@ 63831.56 s)
+6.1.Ht: Terminated by signal SIGKILL (@ 63831.56 s)
+6.3.N: Terminated by signal SIGKILL (@ 63831.56 s)
+6: --------------------------------------------------------------
+ProofGrid Summary (utilization 99.99 % idle time 0.10 s)
+--------------------------------------------------------------
+     engines started                               :     8
+     engine jobs started                           :    37
+     times jobs hit internal limit                 :     1
+       (0.Ht)
+     jobs terminated without termination cause     :     9
+       (0.Tri 1.Hp 2.Tri 3.Tri ...)
+     jobs terminated by a signal                   :    14
+       (0.N 1.Ht 2.Ht 2.N ...)
+     jobs where 1 minute load exceeded core count  :     3
+       (1.Ncustom3 0.Ncustom3 ...)
+     total number of warning messages              :    23
+
+    Time in state (seconds)
+    --------------------------------------------------------
+               Pending     Running        Dying       Dead
+    --------------------------------------------------------
+    min           0.00        0.00        0.00        0.00
+    mean          4.41    46724.54       31.86    17016.70
+    median        4.67    63622.57        5.10        5.10
+    max          14.19    63825.10      514.46    63291.04
+    sum         163.02  1728808.02     1178.78   629617.81
+
+    Data read    : 12.48 MiB
+    Data written : 659.96 kiB
+
+INFO (IPF180): 6: ProofGrid utilization: 99.99% slot-seconds: 4186340.14
+6: ProofGrid usable level: 0
+6: All pending notifications were processed.
+ERROR (EPF060): 6: Proof engine reached internal limit.
+INFO (IPM007): "prove" command stopped.
 
 ==============================================================
-DETAILED RESULTS
+SUMMARY
 ==============================================================
-
----[ <embedded> ]--------------------------------------------------------------
-[1]
-    Name       : zeta_em_e2e.a_legal_q16
-    Expression : a_legal_q16
-    Type       : assume
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 255
-
-    Status     : temporary
-[2]
-    Name       : zeta_em_e2e.a_legal_q16:precondition1
-    Expression : a_legal_q16_precondition1
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 255
-
-    Result     : covered
-    Bound      : 1
-    Time       : 19.480 s
-    Engine     : N
-
-
-[3]
-    Name       : zeta_em_e2e.a_input_box
-    Expression : a_input_box
-    Type       : assume
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 258
-
-    Status     : temporary
-[4]
-    Name       : zeta_em_e2e.a_input_box:precondition1
-    Expression : a_input_box_precondition1
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 258
-
-    Result     : covered
-    Bound      : 1
-    Time       : 19.480 s
-    Engine     : N
-
-
-[5]
-    Name       : zeta_em_e2e.ap_result_has_request
-    Expression : ap_result_has_request
-    Type       : assert
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
-
-    Result     : undetermined
-    Bound      : 2319 - 
-    Time       : 460.760 s
-    Engine     : Tri
-
-
-[6]
-    Name       : zeta_em_e2e.ap_result_has_request:precondition1
-    Expression : ap_result_has_request_precondition1
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 426
-
-    Result     : undetermined
-    Bound      : 175 - 
-    Time       : 211.285 s
-    Engine     : AM
-
-
-[7]
-    Name       : zeta_em_e2e.small_result.ap_small_implies_near_half
-    Expression : small_result.ap_small_implies_near_half
-    Type       : assert
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 429
-
-    Result     : undetermined
-    Bound      : 994 - 
-    Time       : 6371.892 s
-    Engine     : AMcustom5
-
-
-[8]
-    Name       : zeta_em_e2e.small_result.ap_small_implies_near_half:precondition1
-    Expression : small_result.ap_small_implies_near_half_precondition1
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 429
-
-    Result     : undetermined
-    Bound      : 111 - 
-    Time       : 4442.797 s
-    Engine     : Bm
-
-
-[9]
-    Name       : zeta_em_e2e.small_result.cp_small_result
-    Expression : small_result.cp_small_result
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 431
-
-    Result     : undetermined
-    Bound      : 111 - 
-    Time       : 4442.798 s
-    Engine     : Bm
-
-
-[10]
-    Name       : zeta_em_e2e.ap_rom_covers_request
-    Expression : ap_rom_covers_request
-    Type       : assert
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 435
-
-    Result     : proven
-    Bound      : Infinite
-    Time       : 0.002 s
-    Engine     : N
-
-
-[11]
-    Name       : zeta_em_e2e.ap_rom_covers_request:precondition1
-    Expression : ap_rom_covers_request_precondition1
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 435
-
-    Result     : covered
-    Bound      : 1
-    Time       : 19.480 s
-    Engine     : N
-
-
-[12]
-    Name       : zeta_em_e2e.ap_flags_clear
-    Expression : ap_flags_clear
-    Type       : assert
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 439
-
-    Result     : undetermined
-    Bound      : 2319 - 
-    Time       : 281.695 s
-    Engine     : Tri
-
-
-[13]
-    Name       : zeta_em_e2e.ap_flags_clear:precondition1
-    Expression : ap_flags_clear_precondition1
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 439
-
-    Result     : undetermined
-    Bound      : 175 - 
-    Time       : 211.285 s
-    Engine     : AM
-
-
-[14]
-    Name       : zeta_em_e2e.ap_result_normalized
-    Expression : ap_result_normalized
-    Type       : assert
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 443
-
-    Result     : undetermined
-    Bound      : 2319 - 
-    Time       : 297.870 s
-    Engine     : Tri
-
-
-[15]
-    Name       : zeta_em_e2e.ap_result_normalized:precondition1
-    Expression : ap_result_normalized_precondition1
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 443
-
-    Result     : undetermined
-    Bound      : 175 - 
-    Time       : 211.285 s
-    Engine     : AM
-
-
-[16]
-    Name       : zeta_em_e2e.cp_result
-    Expression : cp_result
-    Type       : cover
-    Location   : formal/em_compositional/e2e/zeta_em_e2e.sv, 620
-
-    Result     : undetermined
-    Bound      : 175 - 
-    Time       : 211.285 s
-    Engine     : AM
-
-
--------------------------------------------------------------------------------
+           Properties Considered              : 17
+                 assertions                   : 8
+                  - proven                    : 4 (50%)
+                  - bounded_proven (user)     : 0 (0%)
+                  - bounded_proven (auto)     : 0 (0%)
+                  - marked_proven             : 0 (0%)
+                  - cex                       : 0 (0%)
+                  - ar_cex                    : 0 (0%)
+                  - undetermined              : 4 (50%)
+                  - unknown                   : 0 (0%)
+                  - error                     : 0 (0%)
+                 covers                       : 9
+                  - unreachable               : 0 (0%)
+                  - bounded_unreachable (user): 0 (0%)
+                  - covered                   : 3 (33.3333%)
+                  - ar_covered                : 0 (0%)
+                  - undetermined              : 6 (66.6667%)
+                  - unknown                   : 0 (0%)
+                  - error                     : 0 (0%)
+INFO: Proof threads stopped.
+INFO (IPL018): Peak resident set memory usage for this session: 130 GiB
+INFO (IPL015): The Tcl-thread exited with status 0.
+INFO (IPL016): Exiting the analysis session with status 0.
