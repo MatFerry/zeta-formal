@@ -9,6 +9,9 @@
 `ifndef ZETA_CERTIFY_OFFLINE
   `define ZETA_CERTIFY_OFFLINE 0
 `endif
+`ifndef ZETA_ONE_REQUEST
+  `define ZETA_ONE_REQUEST 0
+`endif
 `ifndef ZETA_RH_PATH
   `define ZETA_RH_PATH 0
 `endif
@@ -34,7 +37,7 @@
   `define TB_BERN_CNT dut.dut.u_ctrl_checker.bern_cnt
 `endif
 module tb_point;
-  localparam int unsigned RESULTS = `ZETA_SIGN_BOX ? 6 : `ZETA_CERTIFY_OFFLINE ? 1 : 2;
+  localparam int unsigned RESULTS = `ZETA_SIGN_BOX ? 6 : (`ZETA_CERTIFY_OFFLINE || `ZETA_ONE_REQUEST) ? 1 : 2;
   // Six requests at N_MAX = 9118 need up to 6 * (7000 + 60 * N_MAX) cycles
   // with margin over the DUT latency. Leave room to sample the final box checks.
   // A path makes up to 2 * ZETA_PATH_STEPS + 1 requests; its cap is the

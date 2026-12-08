@@ -21,6 +21,8 @@
 # ZETA_CERTIFY_OFFLINE=1 with ZETA_CERT_COMPONENT, ZETA_CERT_NEGATIVE and
 # ZETA_CERT_RTL_LO/RTL_HI/ERROR (as in run_first_zero_neighbor.tcl) replays the
 # off-line certificate case: one request and the ap_offline_* assertions.
+# ZETA_ONE_REQUEST=1 (point runs) asks once instead of twice, as the snapshot
+# point jobs of a path plan run (rh_path_plan.py).
 # ZETA_RH_PATH=1 walks the Newton path of the harness from the point and prints
 # each request and the candidate it ends on. ZETA_PATH_STEPS (1 to 16, default
 # 4) bounds the moves; ZETA_PATH_CANDIDATE_T=<t_raw hex> enables
@@ -43,7 +45,7 @@
 # --check), as run.tcl does (ZETA_ROM_BIND_NO_MD5=1 and
 # ZETA_ROM_BIND_NO_VALUE_CHECK=1 skip those).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,44p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,46p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -145,6 +147,20 @@ elif [[ ${ZETA_CERTIFY_OFFLINE:-0} != 0 ]]; then
     printf 'ZETA_CERTIFY_OFFLINE must be 0 or 1\n' >&2
     exit 2
 fi
+one=()
+one_tag=
+case ${ZETA_ONE_REQUEST:-0} in
+    0) ;;
+    1)
+        if [[ ${ZETA_CERTIFY_OFFLINE:-0} == 1 || -n ${ZETA_SIGN_BOX:-} || ${ZETA_RH_PATH:-0} == 1 ]]; then
+            printf 'ZETA_ONE_REQUEST applies to point runs only\n' >&2
+            exit 2
+        fi
+        one=(-DZETA_ONE_REQUEST=1)
+        one_tag=_one
+        ;;
+    *) printf 'ZETA_ONE_REQUEST must be 0 or 1\n' >&2; exit 2 ;;
+esac
 
 path=()
 path_tag=
@@ -289,12 +305,12 @@ build_root=${ZETA_SIM_BUILD:-$repo/sim_build/zeta_compositional}
 if [[ $build_root == *[[:space:]]* ]]; then build_root=${TMPDIR:-/tmp}/zeta_compositional_sim; fi
 if [[ $build_root == *[[:space:]]* ]]; then build_root=/tmp/zeta_compositional_sim; fi
 mkdir -p -- "$build_root"
-build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${path_tag}${trace_tag}${em_m_tag}${rom_bind_tag}
+build=$build_root/sim_${sigma}_${t}_${eps_exp}_${sigma_eps_exp}${expect_tag}${box_tag}${cert_tag}${one_tag}${path_tag}${trace_tag}${em_m_tag}${rom_bind_tag}
 
 verilator --binary --assert --timing -Wno-fatal -Wno-lint -Wno-style -Wno-MULTITOP -O2 -j "${ZETA_SIM_JOBS:-4}" \
     "-DZETA_SIGMA_LO=32'h$sigma" "-DZETA_SIGMA_HI=32'h$sigma_hi" \
     "-DZETA_T_LO=32'h$t" "-DZETA_T_HI=32'h$t_hi" \
-    ${box[@]+"${box[@]}"} ${cert[@]+"${cert[@]}"} ${path[@]+"${path[@]}"} ${trace[@]+"${trace[@]}"} \
+    ${box[@]+"${box[@]}"} ${cert[@]+"${cert[@]}"} ${one[@]+"${one[@]}"} ${path[@]+"${path[@]}"} ${trace[@]+"${trace[@]}"} \
     ${rom_bind[@]+"${rom_bind[@]}"} \
     "-DZETA_EPS_EXP=$eps_exp" "-DZETA_EPS_FROM_RE_ONEHALF_EXP=$sigma_eps_exp" "-DZETA_EM_M=$em_m" \
     ${expect[@]+"${expect[@]}"} \

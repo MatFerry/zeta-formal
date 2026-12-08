@@ -203,11 +203,19 @@ both epsilon exponents, `ZETA_EXPECT_RE/IM`, and the box and certificate setting
 every case. Values of
 these exported in the shell are ignored during the suite. Change them with
 the `gen_jobs.py` options. `ZETA_EM_M`, `ZETA_RH_PATH`, `ZETA_PATH_STEPS`,
-`ZETA_PATH_CANDIDATE_T`, `ZETA_PATH_PLAN`, `ZETA_EXPECT_EM_M` and
-`ZETA_ASSUME_SYMMETRY` are cleared in the same way, and `gen_jobs.py` emits
-none of them: suite cases run at M = 50 without the path mode or the symmetry
-assumption unless a `jobs.tsv` line sets them (the manifest of a path plan
-does). The counterexample loop (`ZETA_CEX_*`) is for single runs. Use `run.tcl`, `run_rh.tcl` or `run_rh_path.tcl` for a single
+`ZETA_PATH_CANDIDATE_T`, `ZETA_PATH_PLAN`, `ZETA_EXPECT_EM_M`,
+`ZETA_ASSUME_SYMMETRY` and `ZETA_SNAPSHOT` are cleared in the same way, and
+`gen_jobs.py` emits none of them: suite cases run at M = 50 from reset without
+the path mode or the symmetry assumption unless a `jobs.tsv` line sets them
+(the manifest of a path plan does). The counterexample loop (`ZETA_CEX_*`) is
+for single runs. `ZETA_SUITE_SHARD=<k>/<n>` runs only cases k, k + n, k + 2n,
+... of the manifest (counted from 1), so n sessions on n hosts share one
+manifest; each writes its part of `jobs.tsv` and `expected.tsv` into its own
+results directory (default `results-shard<k>of<n>-<pid>`), with the whole
+`expected.tsv` as `expected_all.tsv` and `shard.txt`. Compare with
+`summarize.py <dir 1> ... <dir n>`: it refuses directories that are not
+shards of one manifest, each once, and counts the cases of a shard not given
+as not run (exit 2). Use `run.tcl`, `run_rh.tcl` or `run_rh_path.tcl` for a single
 case with those settings. The other variables apply to every case.
 
 ## Tables in JasperGold
@@ -801,11 +809,47 @@ the RTL is proved to give (if every point job is proven), and every such
 walk ends on the line at `t_cand` (the walk job). The walk is the harness's
 heuristic, checked on proven words; it is not a proof that a zero is there
 (that is the sign-change and certificate runs), and nothing is said outside
-the box. The point jobs run from reset at one point each; whether they close
-unbounded was not known when this was written (the from-reset neighbour run
-before the bound tables did not). If they do not, the snapshot method of
-"Starting from a simulated state" proves the same word from a simulated
-state 200 cycles back, with that caveat.
+the box.
+
+#### Sweep and snapshot variant (the committed plan)
+
+Neither symbolic part closed on the farm: `stage cex` ran 17.7 h at the first
+zero without a counterexample (`rh_report`, 2026-12-08) although Verilator
+shows 69 in the box, and the first-zero neighbour from reset with the bound
+tables, the shape of a point job, was still open after 23 h (`neighbor`, same
+day; the d200 snapshot of it closed in about 1.6 h). So
+`rh_path_plan.py plan --sweep` (the default `--word-proof snapshot`) weakens
+two steps, and `plan.tsv` says so in its `# list:` and `# words:` lines:
+
+- The list comes from Verilator: all 289 box points are walked (one build,
+  `ZETA_SIM_STARTS`), and the starts are those whose own word is small and
+  off the line. It is complete as far as the simulation is, not proved.
+- Each point job starts from a simulated state 200 cycles before its result
+  (`--snapshot-depth`): the point is simulated alone with a VCD (one build
+  each, deleted afterwards), `sim/trace_snapshot.py` pins the point-mode
+  registers (`e2e/state_regs_point.txt`, see "Starting from a simulated
+  state"), and the job (`ZETA_SNAPSHOT`) proves the last 200 cycles:
+  `ap_snapshot_matches_sim` and `ap_matches_golden` against the listed
+  word. Simulation and job ask once (`ZETA_ONE_REQUEST`; `run.tcl` sets it
+  for a point-mode snapshot), as the certificate mode does: without it the
+  harness asks again as soon as a result is out, and an unbounded proof
+  would have to cover every later request at full depth. The word of the point alone must equal the one the walks got, or the
+  plan stops: a check, in simulation, that the result does not depend on
+  the requests before it. The snapshots are in `snapshots/` of the plan.
+- The walk job is unchanged.
+
+At the first zero (`rh_path/t000e227d_r1_s1_m2/`): 69 starts, all within
+five raw steps of the zero, every walk ends on 0x8000/0xe227d after one move,
+89 distinct requests, so 89 snapshot jobs and one walk job. A snapshot job
+of the first-zero neighbour (certificate mode, also one request) took about
+1.5 h; the point-mode jobs have not run yet. Run `stage plan` in shards
+(`plan_shard` in `run_rh_path.tcl`, for example `1/30` to `30/30` on 30
+hosts; the walk job is the last line of the manifest) and compare all the
+shard directories together with `summarize.py`.
+
+What the variant establishes: the last 200 of 2,668 cycles of each word,
+proved in JasperGold from a state taken from Verilator; the walks on those
+words, proved; and the list of starts, from Verilator only.
 
 Checked here, not in JasperGold: with a two-point list (0x8001 and 0x7fff at
 0xe227d), the plan step ran in 36 s (one build, both walks, four distinct
@@ -1009,7 +1053,15 @@ that run fall in the last 200 cycles (157 and 27 cycles before the result).
 Whether the pins close it has not been run.
 
 Rerun `sim/state_regs.py` (yosys with the slang plugin) after an RTL change:
-`trace_snapshot.py` refuses a VCD that lacks a listed signal. Checked locally
+`trace_snapshot.py` refuses a VCD that lacks a listed signal. The register
+set depends on the mode: `e2e/state_regs.txt` is the off-line certificate
+(the default), `e2e/state_regs_point.txt` (`--mode point`) a plain point
+request with `ZETA_ONE_REQUEST=1`, which has `sigma_latched` and
+`one_request.launched` and none of the `offline_certificate.*` registers.
+A snapshot cannot start a `ZETA_SIGN_BOX` or `ZETA_SYMBOLIC_BOX` run: no
+list has their registers. `trace_snapshot.py --state` takes the list, writes its mode into
+the header (`// ZETA_SNAPSHOT_MODE=certificate|point`), and `run.tcl`
+refuses a snapshot whose mode is not the run's (`ZETA_CERTIFY_OFFLINE`). Checked locally
 with SymbiYosys from the 20-cycle snapshot: both covers at step 21 and every
 assertion through step 25, in under 30 s each. yosys-slang cannot read a
 memory element through a hierarchical reference, so that check packed the

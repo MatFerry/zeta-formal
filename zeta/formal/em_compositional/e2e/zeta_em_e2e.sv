@@ -24,6 +24,11 @@
 //   - ZETA_CERTIFY_OFFLINE=1 evaluates one request from an off-line tile and
 //     checks a signed component enclosure and a strict magnitude margin over
 //     the certificate's analytic error bound.
+//   - ZETA_ONE_REQUEST=1 (point and window runs) accepts one request only,
+//     as the certificate mode does. Without it the harness asks again as soon
+//     as a result is out, so an unbounded proof covers every later request
+//     too; the snapshot point jobs of a path plan set it (run.tcl, for a
+//     point-mode snapshot), so their proof ends with the first result.
 //   - ZETA_RH_PATH=1 walks a Newton path from a start point sampled once in
 //     the input box. Each step asks for zeta at the point and at the point one
 //     sigma step to the right; the difference stands in for zeta', and the
@@ -57,6 +62,9 @@
 `endif
 `ifndef ZETA_CERTIFY_OFFLINE
   `define ZETA_CERTIFY_OFFLINE 0
+`endif
+`ifndef ZETA_ONE_REQUEST
+  `define ZETA_ONE_REQUEST 0
 `endif
 `ifndef ZETA_CERT_COMPONENT
   `define ZETA_CERT_COMPONENT 0
@@ -692,6 +700,22 @@ module zeta_em_e2e #(
             component_magnitude > magnitude_key(CERT_ERROR));
     cp_offline_result: cover property (@(posedge clk) disable iff (!rst_n)
         out_valid && result_for_request);
+  end else if (`ZETA_ONE_REQUEST) begin : one_request
+    // One request, then quiet: the proof ends with the first result.
+    logic launched;
+    if (SIGN_BOX || SYMBOLIC_BOX || `ZETA_RH_PATH) begin : one_request_modes
+      $error("ZETA_ONE_REQUEST applies to point and window runs only");
+    end
+    always_ff @(posedge clk) begin
+      if (!rst_n) begin
+        launched <= 1'b0;
+      end else if (accepted) begin
+        launched <= 1'b1;
+      end
+    end
+    assign offline_can_start = !launched;
+    cp_one_request_done: cover property (@(posedge clk) disable iff (!rst_n)
+        launched && out_valid);
   end else begin : no_offline_request_limit
     assign offline_can_start = 1'b1;
   end

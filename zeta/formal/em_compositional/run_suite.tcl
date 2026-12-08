@@ -1,6 +1,11 @@
 # Run each case in this Jasper session. ProofGrid schedules its engines.
 # A case that stops with an error is reported and the remaining cases still
 # run; the script then ends with an error that names the failed cases.
+# ZETA_SUITE_SHARD=<k>/<n> runs only cases k, k+n, k+2n, ... of the manifest
+# (counted from 1), so n sessions on n hosts share one manifest. Each writes
+# its own results directory with its part of jobs.tsv and expected.tsv, the
+# whole expected.tsv as expected_all.tsv, and shard.txt ("<k> <n>"):
+# summarize.py given all n directories checks that every case ran.
 set suite_script_dir [file normalize [file dirname [info script]]]
 set suite_default_dir [file normalize [file join $suite_script_dir ../../sim_build/zeta_compositional]]
 set suite_input_dir $suite_default_dir
@@ -15,6 +20,7 @@ set suite_keys {
     ZETA_CERTIFY_OFFLINE ZETA_CERT_COMPONENT ZETA_CERT_NEGATIVE
     ZETA_CERT_RTL_LO ZETA_CERT_RTL_HI ZETA_CERT_ERROR ZETA_EM_M
     ZETA_RH_PATH ZETA_PATH_STEPS ZETA_PATH_CANDIDATE_T ZETA_PATH_PLAN ZETA_EXPECT_EM_M ZETA_ASSUME_SYMMETRY
+    ZETA_SNAPSHOT
     ZETA_ASSUME_MUL ZETA_RESET_ZERO
     ZETA_GRAM_T0 ZETA_GRAM_T1 ZETA_GRAM_ROWS ZETA_GRAM_EXPECT
     ZETA_LIMBS ZETA_EXP_W ZETA_DF_N_BOUND ZETA_DF_M_BOUND
@@ -56,17 +62,64 @@ close $suite_input
 if {[dict size $suite_jobs] == 0} {
     error "The suite manifest contains no cases"
 }
+set suite_shard ""
+if {[info exists ::env(ZETA_SUITE_SHARD)] && $::env(ZETA_SUITE_SHARD) ne ""} {
+    set suite_shard $::env(ZETA_SUITE_SHARD)
+    if {![regexp {^([1-9][0-9]*)/([1-9][0-9]*)$} $suite_shard -> shard_k shard_n] || $shard_k > $shard_n} {
+        error "ZETA_SUITE_SHARD must be <k>/<n> with 1 <= k <= n, got '$suite_shard'"
+    }
+    set shard_jobs {}
+    set index 0
+    dict for {name options} $suite_jobs {
+        if {$index % $shard_n == $shard_k - 1} {
+            dict set shard_jobs $name $options
+        }
+        incr index
+    }
+    if {[dict size $shard_jobs] == 0} {
+        error "ZETA_SUITE_SHARD $suite_shard selects none of the [dict size $suite_jobs] cases"
+    }
+    puts "zeta suite: shard $suite_shard, [dict size $shard_jobs] of [dict size $suite_jobs] cases"
+    set suite_jobs $shard_jobs
+}
 
 if {[info exists ::env(ZETA_RESULTS_DIR)] && $::env(ZETA_RESULTS_DIR) ne ""} {
     set suite_results [file normalize $::env(ZETA_RESULTS_DIR)]
 } else {
-    set suite_results [file join $suite_default_dir results-[pid]]
+    set shard_tag [expr {$suite_shard eq "" ? "" : "shard[string map {/ of} $suite_shard]-"}]
+    set suite_results [file join $suite_default_dir results-$shard_tag[pid]]
 }
 if {[file exists $suite_results]} {
     error "The suite requires a fresh results directory: $suite_results"
 }
 file mkdir $suite_results
-file copy $suite_manifest $suite_expected $suite_results
+if {$suite_shard eq ""} {
+    file copy $suite_manifest $suite_expected $suite_results
+} else {
+    # This shard's part of both files, so summarize.py sees only its cases.
+    foreach {source} [list $suite_manifest $suite_expected] {
+        set in [open $source r]
+        set out [open [file join $suite_results [file tail $source]] w]
+        while {[gets $in line] >= 0} {
+            if {$line eq ""} continue
+            set name ""
+            if {$source eq $suite_manifest} {
+                regexp {(?:^|\t)ZETA_JOB=([^\t]+)} $line -> name
+            } else {
+                set name [lindex [split $line "\t"] 0]
+            }
+            if {[dict exists $suite_jobs $name]} {
+                puts $out $line
+            }
+        }
+        close $in
+        close $out
+    }
+    file copy $suite_expected [file join $suite_results expected_all.tsv]
+    set out [open [file join $suite_results shard.txt] w]
+    puts $out "$shard_k $shard_n"
+    close $out
+}
 set ::env(ZETA_RESULTS_DIR) $suite_results
 puts "Euler-Maclaurin suite results: $suite_results"
 

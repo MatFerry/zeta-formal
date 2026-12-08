@@ -150,6 +150,32 @@ if python3 $comp/rh_path_plan.py oracle --plan "$oracle_dir/plan.tsv" --out "$or
 else
     printf 'FAIL  rh_path_plan.py oracle\n'; failed=1
 fi
+# The committed path plan at the first zero: a point job from its snapshot
+# (point mode, M = 2, bound tables), and the oracle of all its words.
+plan_dir=$comp/rh_path/t000e227d_r1_s1_m2
+plan_snap=$plan_dir/snapshots/p00008001_000e227d_d200.sv
+if [[ -r $plan_dir/plan.tsv && -r $plan_snap && -r sim_build/zeta_formal/rom_bind.sv ]]; then
+    check "e2e plan snapshot job (point mode)" zeta_em_e2e_snapshot -DZETA_EM_M=2 -DZETA_ROM_BIND=1 -DZETA_ONE_REQUEST=1 \
+        "-DZETA_SIGMA_LO=32'h00008001" "-DZETA_SIGMA_HI=32'h00008001" \
+        "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" \
+        -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 -DZETA_EXPECT_EM_M=2 \
+        "-DZETA_EXPECT_RE=87'h0ffff0d3ce9215cf34656c" "-DZETA_EXPECT_IM=87'h1fffee9560c82c703b49cc" \
+        "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv "$plan_snap" sim_build/zeta_formal/rom_bind.sv
+    plan_settings=$(sed -n 's/^# settings: //p' "$plan_dir/plan.tsv")
+    if python3 $comp/rh_path_plan.py oracle --plan "$plan_dir/plan.tsv" --out "$oracle_dir/plan_oracle.sv" \
+            --settings "$plan_settings" > /dev/null; then
+        check "e2e RH path oracle (committed plan)" zeta_em_e2e -DZETA_RH_PATH=1 -DZETA_PATH_ORACLE=1 \
+            -DZETA_PATH_STEPS=1 -DZETA_EM_M=2 -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
+            "-DZETA_PATH_CANDIDATE_T=32'h000e227d" \
+            "-DZETA_SIGMA_LO=32'h00007ff8" "-DZETA_SIGMA_HI=32'h00008008" \
+            "-DZETA_T_LO=32'h000e2275" "-DZETA_T_HI=32'h000e2285" \
+            "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv "$oracle_dir/plan_oracle.sv"
+    else
+        printf 'FAIL  rh_path_plan.py oracle (committed plan)\n'; failed=1
+    fi
+else
+    printf 'skip  e2e path plan cases: no committed plan, snapshot or rom_bind.sv\n'
+fi
 check "e2e RH path box" zeta_em_e2e -DZETA_RH_PATH=1 -DZETA_PATH_STEPS=1 -DZETA_EM_M=2 \
     -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
     "-DZETA_PATH_CANDIDATE_T=32'h000e227d" \

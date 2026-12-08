@@ -68,14 +68,26 @@
 #   plan  stages 2 and 3: runs the manifest in
 #         formal/em_compositional/rh_path/t<t_cand>_r<radius_exp>_s<path_steps>_m<em_m>/
 #         with run_suite.tcl: one job per point the walks request (the RTL
-#         gives the listed word, from reset) and one walk job on those words
-#         (the datapath replaced by them). Write that directory where Verilator
-#         runs, from the stage-1 list:
+#         gives the listed word) and one walk job on those words (the
+#         datapath replaced by them, zeta_path_oracle). Write that directory
+#         where Verilator runs, and commit it:
+#           python3 formal/em_compositional/rh_path_plan.py plan --sweep
+#         takes the starts from a Verilator sweep of the box, and makes each
+#         point job start from a simulated state 200 cycles before its
+#         result (snapshots/ in the directory); or, from a stage-1 list,
 #           python3 formal/em_compositional/rh_path_plan.py plan \
 #               --cex-list <results>/rh_path_..._cex.cex.tsv \
 #               --final <results>/rh_path_..._cex.final.tsv
-#         (with the same t_cand, radius_exp, path_steps and em_m), and commit
-#         it. Then compare with python3 formal/em_compositional/summarize.py <results>.
+#         (with the same t_cand, radius_exp, path_steps and em_m; add
+#         --word-proof reset for point jobs from reset). plan.tsv records
+#         which. Then compare with
+#           python3 formal/em_compositional/summarize.py <results>
+#         plan_shard "<k>/<n>" runs only every n-th job from the k-th, so n
+#         sessions on n hosts share the manifest (each with its own results
+#         directory); empty runs them all in this session. The first-zero
+#         neighbour's snapshot job took about 1.5 h, so 89 of them want
+#         shards. Then compare all n directories in one call:
+#           python3 formal/em_compositional/summarize.py <dir 1> ... <dir n>
 apply {{zeta_root} {
     set stage full
     set t_cand 0xe227d
@@ -83,6 +95,7 @@ apply {{zeta_root} {
     set path_steps 1
     set em_m 2
     set cex_max 1000
+    set plan_shard {}
     if {$stage ni {full cex plan}} {
         error "stage must be full, cex or plan, got '$stage'"
     }
@@ -102,14 +115,14 @@ apply {{zeta_root} {
         set plan_dir [file join $zeta_root formal em_compositional rh_path $name]
         foreach file {plan.tsv jobs.tsv expected.tsv} {
             if {![file isfile [file join $plan_dir $file]]} {
-                error "Missing [file join $plan_dir $file]. Run stage cex, then rh_path_plan.py plan (see the header)."
+                error "Missing [file join $plan_dir $file]. Write it with rh_path_plan.py plan (see the header) and update the tree."
             }
         }
         # The jobs pin the abstractions themselves; these keep a value left
         # in the session from reaching the suite, and run_suite.tcl's own
         # ZETA_RESULTS_DIR from outliving it.
         set plan_env [list ZETA_MANIFEST_DIR $plan_dir ZETA_ASSUME_MUL 0 ZETA_RESET_ZERO 0 \
-                          ZETA_SNAPSHOT {} ZETA_ELABORATE_OPTIONS {}]
+                          ZETA_SNAPSHOT {} ZETA_ELABORATE_OPTIONS {} ZETA_SUITE_SHARD $plan_shard]
         set plan_saved {}
         foreach key [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR] {
             if {[info exists ::env($key)]} { dict set plan_saved $key $::env($key) }

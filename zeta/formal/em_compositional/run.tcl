@@ -611,6 +611,24 @@ if {$snapshot ne ""} {
     if {$snap_m != $em_m} {
         error "The snapshot holds the state of an M = $snap_m run; ZETA_SNAPSHOT needs ZETA_EM_M=$snap_m, got $em_m"
     }
+    if {$sign_box || $symbolic_box} {
+        error "ZETA_SNAPSHOT holds the state of one request; it cannot start a ZETA_SIGN_BOX or ZETA_SYMBOLIC_BOX run (their registers are in no e2e/state_regs*.txt list)"
+    }
+    # "// ZETA_SNAPSHOT_MODE=certificate|point": the register list the state
+    # was pinned with (sim/state_regs.py). Files without the line were made
+    # in the certificate mode. Each mode elaborates registers the other lacks.
+    # A point-mode state was simulated with one request (ZETA_ONE_REQUEST=1,
+    # whose register it pins), and the run must elaborate the same harness:
+    # one request, so the proof ends with the first result.
+    set snap_mode certificate
+    regexp -line {^// ZETA_SNAPSHOT_MODE=(\w+)$} $snap_head -> snap_mode
+    set run_mode [expr {$certify_offline ? "certificate" : "point"}]
+    if {$snap_mode ne $run_mode} {
+        error "The snapshot pins the registers of the $snap_mode mode; this run is in the $run_mode mode (ZETA_CERTIFY_OFFLINE=$certify_offline). Make the snapshot with the matching e2e/state_regs*.txt list."
+    }
+    if {$snap_mode eq "point"} {
+        lappend defines +define+ZETA_ONE_REQUEST=1
+    }
     # The snapshot pins bern_table to the bern.mem it was made from (header
     # "bern_table rows ... from bern.mem (md5 <hex>)"). If JasperGold loads a
     # different bern.mem here, the pins contradict the table in the first
