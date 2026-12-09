@@ -223,6 +223,18 @@ switch -- $kind {
             }
             lappend defines +define+ZETA_CERTIFY_OFFLINE=1
         }
+        # ZETA_CERT_ON_LINE=1: a certificate on the column sigma = 1/2 (the
+        # sign of Hardy's Z; rh_cert_plan.py), with ZETA_CERTIFY_OFFLINE=1.
+        set cert_on_line [zeta_int_env ZETA_CERT_ON_LINE 0]
+        if {$cert_on_line ni {0 1}} {
+            error "ZETA_CERT_ON_LINE must be 0 or 1, got '$cert_on_line'"
+        }
+        if {$cert_on_line} {
+            if {!$certify_offline} {
+                error "ZETA_CERT_ON_LINE needs ZETA_CERTIFY_OFFLINE=1"
+            }
+            lappend defines +define+ZETA_CERT_ON_LINE=1
+        }
         foreach name {ZETA_CERT_COMPONENT ZETA_CERT_NEGATIVE ZETA_CERT_RTL_LO ZETA_CERT_RTL_HI ZETA_CERT_ERROR} {
             set literal [zeta_env $name ""]
             if {!$certify_offline} {

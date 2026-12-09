@@ -22,7 +22,19 @@ gen_offline_certs.py on a tile of one grid point:
      with the other certificate-mode assertions of the e2e harness.
 
 Together: zeta is not zero at the point, and the RTL agrees with it to
-within E. Before writing a job, the plan's RTL word (from Verilator) is
+within E.
+
+The same directory also certifies the sign change of Hardy's Z on the line
+sigma = 1/2 inside the box. Arb computes Z(t) = Re(exp(i theta(t)) zeta(1/2
++ it)) at each grid height of the plan's t range, and the consecutive pairs
+whose enclosures have opposite signs are kept (at the first zero one pair,
+0xe227d and 0xe227e). Each of their two points gets a window on BOTH
+components of zeta, and Arb checks that every value pair in the two windows
+rotates to a Z of the certified sign. Four on-line jobs (ZETA_CERT_ON_LINE)
+then prove the RTL inside each window, so the hardware's own zeta changes
+the sign of Z between the two heights. By Zeta.exists_zeta_zero_of_hardyZ_
+sign_change (lean_hardy/HardyZ.lean) the true Z, whose signs Arb gives, has a
+zero strictly between them: a zero of zeta on the line. Before writing a job, the plan's RTL word (from Verilator) is
 checked against the window here, so a job is written only where the
 simulated word already passes.
 
@@ -68,7 +80,7 @@ sys.path.insert(0, str(HERE))
 import gen_offline_certs as certs  # noqa: E402
 import rh_path_plan as paths  # noqa: E402
 
-SCHEMA = 2
+SCHEMA = 3
 CERT_ROOT = HERE / "rh_certs"
 STATE_CERT = HERE / "e2e" / "state_regs.txt"
 LOW_BITS = (1 << (certs.WIDTH + certs.EXPW)) - 1
@@ -128,8 +140,48 @@ def snapshot_problem(snap: Path, word: tuple, em_m: int, depth: int) -> str:
     return ""
 
 
+def arb_fraction(bound) -> Fraction:
+    mantissa, exponent = bound.man_exp()
+    return Fraction(int(mantissa)) * certs.power_of_two(int(exponent))
+
+
+def hardy_theta(t_raw: int):
+    from flint import acb, arb
+    t = arb((t_raw, -certs.FRAC))
+    return acb(arb((1, -2)), t / 2).lgamma().imag - t / 2 * arb.pi().log()
+
+
+def hardy_z(t_raw: int) -> tuple[Fraction, Fraction]:
+    """Arb enclosure of Hardy's Z(t) at sigma = 1/2, as exact dyadic bounds."""
+    from flint import acb, arb
+    zeta = acb(arb((1, -1)), arb((t_raw, -certs.FRAC))).zeta()
+    rotated = acb(0, hardy_theta(t_raw)).exp() * zeta
+    if not rotated.imag.contains(0):
+        raise CertError(f"exp(i theta) zeta is not real at t_raw 0x{t_raw:08x}: wrong theta")
+    return arb_fraction(rotated.real.lower()), arb_fraction(rotated.real.upper())
+
+
+def z_over_windows(t_raw: int, windows: list) -> tuple[Fraction, Fraction]:
+    """Bounds of cos(theta) x - sin(theta) y over the box of the two signed windows.
+
+    Linear in x and y, so its range is set by the four corners; each corner
+    is evaluated in Arb with theta's enclosure, and the outer bounds taken."""
+    from flint import arb
+    theta = hardy_theta(t_raw)
+    cos, sin = theta.cos(), theta.sin()
+    def value(q: Fraction):
+        return arb(q.numerator) / arb(q.denominator)
+    corners = [cos * value(x) - sin * value(y) for x in windows[0] for y in windows[1]]
+    return (min(arb_fraction(c.lower()) for c in corners), max(arb_fraction(c.upper()) for c in corners))
+
+
+def signed_window(candidate: certs.Candidate) -> tuple[Fraction, Fraction]:
+    lo, hi = certs.mpf_value(candidate.rtl_lo), certs.mpf_value(candidate.rtl_hi)
+    return (-hi, -lo) if candidate.negative else (lo, hi)
+
+
 def make_snapshot(point: tuple, word: tuple, candidate: certs.Candidate, em_m: int,
-                  depth: int, out: Path) -> None:
+                  depth: int, out: Path, on_line: bool = False) -> None:
     """Simulate the point alone in the certificate mode and pin its state depth cycles back."""
     sigma, t = point
     with tempfile.TemporaryDirectory(prefix="zeta_cert_snap_") as work:
@@ -146,6 +198,7 @@ def make_snapshot(point: tuple, word: tuple, candidate: certs.Candidate, em_m: i
             "ZETA_CERT_RTL_LO": certs.word_literal(candidate.rtl_lo),
             "ZETA_CERT_RTL_HI": certs.word_literal(candidate.rtl_hi),
             "ZETA_CERT_ERROR": certs.word_literal(candidate.error),
+            "ZETA_CERT_ON_LINE": "1" if on_line else "0",
             "ZETA_SIM_VCD": str(vcd),
             "ZETA_SIM_BUILD": str(Path(work) / "build"),
         }
@@ -187,7 +240,9 @@ def manifest(name: str, em_m: int, records: list, word_proof: str, depth: int) -
             continue
         sigma, t = int(record["sigma_raw"], 16), int(record["t_raw"], 16)
         candidate = certs.Candidate.from_archive(record["candidate"])
-        job = f"cert_{name}_p{sigma:08x}_{t:08x}" + (f"_d{depth}" if word_proof == "snapshot" else "")
+        on_line = record.get("kind") == "sign"
+        job = (f"sign_{name}_p{sigma:08x}_{t:08x}_{('re', 'im')[candidate.component]}" if on_line
+               else f"cert_{name}_p{sigma:08x}_{t:08x}") + (f"_d{depth}" if word_proof == "snapshot" else "")
         options = {
             "ZETA_KIND": "e2e",
             "ZETA_JOB": job,
@@ -202,6 +257,8 @@ def manifest(name: str, em_m: int, records: list, word_proof: str, depth: int) -
             "ZETA_EM_M": str(em_m),
             "ZETA_ASSUME_MUL": "0",
         }
+        if on_line:
+            options["ZETA_CERT_ON_LINE"] = "1"
         expect = [(p, "pass") for p in certs.PASS_PROPERTIES] + [(p, "covered") for p in certs.COVER_PROPERTIES]
         if word_proof == "snapshot":
             # A snapshot needs the free registers JasperGold leaves after its
@@ -221,6 +278,53 @@ def plan_inputs(path_plan: Path) -> tuple[str, dict, list, dict, str]:
     settings, starts, words = paths.read_plan(plan_file)
     fields = dict(item.split("=", 1) for item in settings.split())
     return settings, fields, starts, words, hashlib.md5(plan_file.read_bytes()).hexdigest()
+
+
+def sign_change_records(fields: dict, words: dict) -> tuple[list, list]:
+    """Consecutive on-line heights of the plan's t range where Arb's Z changes sign."""
+    t_lo, t_hi = (int(v, 16) for v in fields["t"].split(".."))
+    signs = {}
+    for t_raw in range(t_lo, t_hi + 1):
+        lo, hi = hardy_z(t_raw)
+        signs[t_raw] = (-1 if hi < 0 else 1 if lo > 0 else 0, lo, hi)
+    pairs, records = [], []
+    for t_a in range(t_lo, t_hi):
+        sa, sb = signs[t_a][0], signs[t_a + 1][0]
+        if sa == 0 or sb == 0 or sa == sb:
+            continue
+        pair = {"t_a": f"0x{t_a:08x}", "t_b": f"0x{t_a + 1:08x}", "points": []}
+        for key, t_raw in (("z_a", t_a), ("z_b", t_a + 1)):
+            pair[key] = [str(signs[t_raw][1]), str(signs[t_raw][2])]
+            point = (certs.SIGMA_HALF, t_raw)
+            projections = certs.arb_projections(certs.Rectangle(*point[:1] * 2, t_raw, t_raw))
+            candidates = []
+            for component in (0, 1):
+                only = [None, None]
+                only[component] = projections[component]
+                candidate = certs.choose_candidate(tuple(only))
+                if candidate is None:
+                    raise CertError(f"no {certs.COMPONENTS[component]} window at 0x8000 0x{t_raw:08x}")
+                candidates.append(candidate)
+            z_lo, z_hi = z_over_windows(t_raw, [signed_window(c) for c in candidates])
+            if not (z_hi < 0 if signs[t_raw][0] < 0 else z_lo > 0):
+                raise CertError(f"the windows at 0x8000 0x{t_raw:08x} do not fix the sign of Z")
+            pair["points"].append({"t_raw": f"0x{t_raw:08x}", "z_over_windows": [str(z_lo), str(z_hi)]})
+            for candidate in candidates:
+                records.append({
+                    "kind": "sign", "sigma_raw": f"0x{point[0]:08x}", "t_raw": f"0x{t_raw:08x}",
+                    "analytic_projections_dyadic": {
+                        n: certs.interval_archive(i) for n, i in zip(certs.COMPONENTS, projections)},
+                    "candidate": candidate.archived(),
+                    "rtl_check": rtl_check(word_of(words, point), candidate),
+                    "snapshot": None, "snapshot_md5": None,
+                })
+        pairs.append(pair)
+    if not pairs:
+        straddle = [f"0x{t:08x}" for t in range(t_lo, t_hi + 1) if signs[t][0] == 0]
+        raise CertError("no sign change of Z on the line in the plan's t range"
+                        + (f"; Z encloses 0 at {', '.join(straddle)} (raise --precision)" if straddle else "")
+                        + ": nothing written")
+    return pairs, records
 
 
 def build(args: argparse.Namespace) -> int:
@@ -254,6 +358,8 @@ def build(args: argparse.Namespace) -> int:
             if candidate is not None:
                 record["rtl_check"] = rtl_check(word_of(words, point), candidate)
             records.append(record)
+        sign_change, sign_records = sign_change_records(fields, words)
+    records.extend(sign_records)
     unresolved = [r for r in records if r["candidate"] is None]
     failing = [r for r in records if r["rtl_check"] is not None and not r["rtl_check"]["passes"]]
     if failing:
@@ -270,7 +376,8 @@ def build(args: argparse.Namespace) -> int:
         snap_dir.mkdir(exist_ok=True)
         todo = [r for r in records if r["candidate"] is not None]
         for r in todo:
-            r["snapshot"] = str((snap_dir / f"p{r['sigma_raw'][2:]}_{r['t_raw'][2:]}_d{args.snapshot_depth}.sv")
+            part = f"_{('re', 'im')[certs.COMPONENTS.index(r['candidate']['component'])]}" if r.get("kind") == "sign" else ""
+            r["snapshot"] = str((snap_dir / f"p{r['sigma_raw'][2:]}_{r['t_raw'][2:]}{part}_d{args.snapshot_depth}.sv")
                                 .relative_to(REPO))
         def point_of(r: dict) -> tuple:
             return int(r["sigma_raw"], 16), int(r["t_raw"], 16)
@@ -283,7 +390,7 @@ def build(args: argparse.Namespace) -> int:
             futures = {
                 pool.submit(make_snapshot, point_of(r), word_of(words, point_of(r)),
                             certs.Candidate.from_archive(r["candidate"]), em_m, args.snapshot_depth,
-                            REPO / r["snapshot"]): r for r in build_list}
+                            REPO / r["snapshot"], r.get("kind") == "sign"): r for r in build_list}
             try:
                 for future in as_completed(futures):
                     future.result()
@@ -313,6 +420,7 @@ def build(args: argparse.Namespace) -> int:
         "word_proof": args.word_proof,
         "snapshot_depth": args.snapshot_depth if args.word_proof == "snapshot" else None,
         "points": records,
+        "sign_change": sign_change,
     }
     jobs, expected = manifest(name, em_m, records, args.word_proof, args.snapshot_depth)
     for file, text in (("jobs.tsv", jobs), ("expected.tsv", expected),
@@ -321,8 +429,13 @@ def build(args: argparse.Namespace) -> int:
         temporary.write_text(text, encoding="ascii")
         os.replace(temporary, out_dir / file)
     worst = max((abs(Fraction(r["rtl_check"]["value"])) for r in records if r["rtl_check"]), default=0)
-    print(f"{len(records)} start(s) of {path_plan.name}: {len(records) - len(unresolved)} certificate(s), "
-          f"{len(unresolved)} without one -> {out_dir}")
+    offline = [r for r in records if r.get("kind") != "sign"]
+    print(f"{len(offline)} start(s) of {path_plan.name}: {sum(r['candidate'] is not None for r in offline)} "
+          f"certificate(s), {len(unresolved)} without one -> {out_dir}")
+    for pair in sign_change:
+        print(f"  sign change of Z on the line between t_raw {pair['t_a']} and {pair['t_b']}: "
+              f"Z = {float(Fraction(pair['z_a'][0])):.4e} and {float(Fraction(pair['z_b'][0])):.4e} "
+              f"(Arb); both windows of each point keep that sign; {2 * len(pair['points'])} on-line jobs")
     print(f"  every plan word inside its window; largest |RTL component| {float(worst):.3e}")
     print(f"  Arb {flint_version} at {args.precision} bits; words: "
           + (f"snapshot {args.snapshot_depth} cycles before the result" if args.word_proof == "snapshot"
@@ -336,7 +449,7 @@ def check(args: argparse.Namespace) -> int:
     directory = args.dir.resolve()
     payload = json.loads((directory / "certificates.json").read_text(encoding="ascii"))
     required = ("schema_version", "path_plan", "path_plan_md5", "path_plan_settings", "em_m",
-                "arb_precision_bits", "word_proof", "snapshot_depth", "points")
+                "arb_precision_bits", "word_proof", "snapshot_depth", "points", "sign_change")
     if not isinstance(payload, dict) or any(key not in payload for key in required):
         raise CertError(f"{directory / 'certificates.json'} is not one rh_cert_plan.py writes")
     if payload["schema_version"] != SCHEMA:
@@ -345,7 +458,7 @@ def check(args: argparse.Namespace) -> int:
     if plan_md5 != payload["path_plan_md5"] or settings != payload["path_plan_settings"]:
         raise CertError(f"{payload['path_plan']}/plan.tsv changed since the certificates were written")
     points = [(int(r["sigma_raw"], 16), int(r["t_raw"], 16)) for r in payload["points"]]
-    if points != starts:
+    if [p for p, r in zip(points, payload["points"]) if r.get("kind") != "sign"] != starts:
         raise CertError("the certificates do not list exactly the plan's starts")
     arb = certs.arb_precision(int(payload["arb_precision_bits"])) if args.reevaluate else contextlib.nullcontext()
     with arb:
@@ -367,16 +480,60 @@ def check(args: argparse.Namespace) -> int:
                     raise CertError(f"{snap} {problem}")
                 if hashlib.md5(snap.read_bytes()).hexdigest() != record["snapshot_md5"]:
                     raise CertError(f"{snap} changed since certificates.json was written")
+    with certs.arb_precision(int(payload["arb_precision_bits"])) if args.reevaluate else contextlib.nullcontext():
+        signs = check_sign_change(payload, args.reevaluate)
     jobs, expected = manifest(Path(payload["path_plan"]).name, int(payload["em_m"]), payload["points"],
                               payload["word_proof"], payload["snapshot_depth"] or 0)
     for file, text in (("jobs.tsv", jobs), ("expected.tsv", expected)):
         if (directory / file).read_text(encoding="ascii") != text:
             raise CertError(f"{file} disagrees with certificates.json")
-    count = sum(r["candidate"] is not None for r in payload["points"])
-    print(f"{count} certificate(s) of {len(points)} start(s) checked against "
+    count = sum(r["candidate"] is not None and r.get("kind") != "sign" for r in payload["points"])
+    print(f"{count} certificate(s) of {len(starts)} start(s) and {signs} sign change(s) of Z checked against "
           + ("fresh" if args.reevaluate else "archived") + " Arb enclosures, the plan's RTL words"
           + (" and the snapshots" if payload["word_proof"] == "snapshot" else "") + ". No JasperGold result checked.")
     return 0
+
+
+def check_sign_change(payload: dict, reevaluate: bool) -> int:
+    """The sign-change records: windows on both components of each point, and their rotation."""
+    sign_records = [r for r in payload["points"] if r.get("kind") == "sign"]
+    for r in sign_records:
+        if r["sigma_raw"] != f"0x{certs.SIGMA_HALF:08x}" or r["candidate"] is None:
+            raise CertError(f"sign record {r['t_raw']} is not an on-line certificate")
+    if not payload["sign_change"]:
+        raise CertError("certificates.json lists no sign change of Z on the line")
+    heights = set()
+    for pair in payload["sign_change"]:
+        t_a, t_b = int(pair["t_a"], 16), int(pair["t_b"], 16)
+        if t_b != t_a + 1:
+            raise CertError(f"sign pair {pair['t_a']} {pair['t_b']} is not two consecutive heights")
+        z_a = [Fraction(v) for v in pair["z_a"]]
+        z_b = [Fraction(v) for v in pair["z_b"]]
+        if not ((z_a[1] < 0 < z_b[0]) or (z_b[1] < 0 < z_a[0])):
+            raise CertError(f"sign pair {pair['t_a']} {pair['t_b']}: archived Z enclosures do not change sign")
+        if [int(point["t_raw"], 16) for point in pair["points"]] != [t_a, t_b]:
+            raise CertError(f"sign pair {pair['t_a']} {pair['t_b']}: its points are not exactly t_a and t_b")
+        for point, z in zip(pair["points"], (z_a, z_b)):
+            records = [r for r in sign_records if r["t_raw"] == point["t_raw"]]
+            if sorted(r["candidate"]["component"] for r in records) != sorted(certs.COMPONENTS):
+                raise CertError(f"sign point {point['t_raw']} needs exactly one window per component")
+            heights.add(point["t_raw"])
+            box = [Fraction(v) for v in point["z_over_windows"]]
+            if not ((box[1] < 0) if z[1] < 0 else (box[0] > 0)):
+                raise CertError(f"sign point {point['t_raw']}: the archived window box does not keep the sign")
+            if reevaluate:
+                t_raw = int(point["t_raw"], 16)
+                fresh = hardy_z(t_raw)
+                if (fresh[1] < 0) != (z[1] < 0) or not (fresh[1] < 0 or fresh[0] > 0):
+                    raise CertError(f"sign point {point['t_raw']}: fresh Z enclosure disagrees")
+                windows = [signed_window(certs.Candidate.from_archive(r["candidate"]))
+                           for c in certs.COMPONENTS for r in records if r["candidate"]["component"] == c]
+                lo, hi = z_over_windows(t_raw, windows)
+                if not ((hi < 0) if z[1] < 0 else (lo > 0)):
+                    raise CertError(f"sign point {point['t_raw']}: fresh window box does not keep the sign")
+    if {r["t_raw"] for r in sign_records} != heights:
+        raise CertError("the on-line certificates do not match the sign pairs' heights")
+    return len(payload["sign_change"])
 
 
 def main() -> int:

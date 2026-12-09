@@ -21,6 +21,7 @@
 # ZETA_CERTIFY_OFFLINE=1 with ZETA_CERT_COMPONENT, ZETA_CERT_NEGATIVE and
 # ZETA_CERT_RTL_LO/RTL_HI/ERROR (as in run_first_zero_neighbor.tcl) replays the
 # off-line certificate case: one request and the ap_offline_* assertions.
+# ZETA_CERT_ON_LINE=1 with it certifies a point on sigma = 1/2 (sign of Z).
 # ZETA_ONE_REQUEST=1 (point runs) asks once instead of twice, as the snapshot
 # point jobs of a path plan run (rh_path_plan.py).
 # ZETA_RH_PATH=1 walks the Newton path of the harness from the point and prints
@@ -45,7 +46,7 @@
 # --check), as run.tcl does (ZETA_ROM_BIND_NO_MD5=1 and
 # ZETA_ROM_BIND_NO_VALUE_CHECK=1 skip those).
 set -euo pipefail
-[[ $# == 2 || $# == 3 ]] || { sed -n '2,46p' "$0" >&2; exit 2; }
+[[ $# == 2 || $# == 3 ]] || { sed -n '2,47p' "$0" >&2; exit 2; }
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 cd -- "$repo"
 sigma=${1#0x}
@@ -139,9 +140,14 @@ if [[ ${ZETA_CERTIFY_OFFLINE:-0} == 1 ]]; then
             exit 2
         fi
     done
+    if [[ ! ${ZETA_CERT_ON_LINE:-0} =~ ^[01]$ ]]; then
+        printf 'ZETA_CERT_ON_LINE must be 0 or 1\n' >&2
+        exit 2
+    fi
     cert=(-DZETA_CERTIFY_OFFLINE=1 "-DZETA_CERT_COMPONENT=$ZETA_CERT_COMPONENT"
           "-DZETA_CERT_NEGATIVE=$ZETA_CERT_NEGATIVE" "-DZETA_CERT_RTL_LO=$ZETA_CERT_RTL_LO"
-          "-DZETA_CERT_RTL_HI=$ZETA_CERT_RTL_HI" "-DZETA_CERT_ERROR=$ZETA_CERT_ERROR")
+          "-DZETA_CERT_RTL_HI=$ZETA_CERT_RTL_HI" "-DZETA_CERT_ERROR=$ZETA_CERT_ERROR"
+          "-DZETA_CERT_ON_LINE=${ZETA_CERT_ON_LINE:-0}")
     cert_tag=_cert_$(printf "%s" "${cert[*]}" | cksum | cut -d" " -f1)
 elif [[ ${ZETA_CERTIFY_OFFLINE:-0} != 0 ]]; then
     printf 'ZETA_CERTIFY_OFFLINE must be 0 or 1\n' >&2

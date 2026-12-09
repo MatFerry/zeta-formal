@@ -907,6 +907,27 @@ listed counterexamples (by Arb), and the RTL agrees with zeta there to
 within E (the last 200 cycles proved, the rest simulated). The list itself
 is the plan's Verilator sweep.
 
+**Sign change of Z on the line.** The same directory also gives, once its
+four on-line jobs close, a zero of zeta on the line inside the box. Arb computes Hardy's Z(t) = Re(exp(i
+theta(t)) zeta(1/2 + it)) at every grid height of the box on sigma = 1/2 and
+keeps the consecutive pairs of opposite sign: at the first zero one pair,
+t_raw 0xe227d (Z = -4.198e-6) and 0xe227e (Z = +7.904e-6). Each of the two
+points gets a window on both components of zeta, and Arb checks that every
+pair of values in the two windows rotates to a Z of the same sign (over the
+window box Z stays in [-5.25e-6, -3.15e-6] and [5.93e-6, 9.88e-6]). Four
+on-line certificate jobs (`ZETA_CERT_ON_LINE=1`: the tile is the point on
+sigma = 1/2 and `ap_offline_request_legal` asks for an on-line request)
+prove the RTL inside each window, so the hardware's own zeta gives the sign
+change. `Zeta.exists_zeta_zero_of_hardyZ_sign_change` in
+`lean_hardy/HardyZ.lean` then gives a zero of zeta on the line strictly
+between the two heights, for the true Z whose signs Arb gives. The simulated
+words lie in all four windows. Each on-line job has its own snapshot file;
+the component is a parameter, not state, so the two of one height differ
+only in their VCD comment. Together with the 69 certificates: the box holds
+a zero on the line, and none of the off-line grid points the RH property
+flags is a zero. Points between grid points, and off-line grid points the
+property does not flag, are not covered.
+
 ## Finite-width interval exclusion
 
 `zeta_run theorem` runs a standalone SVA check of exact interval arithmetic.

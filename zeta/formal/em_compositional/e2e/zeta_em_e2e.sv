@@ -72,6 +72,12 @@
 `ifndef ZETA_CERT_NEGATIVE
   `define ZETA_CERT_NEGATIVE 0
 `endif
+// ZETA_CERT_ON_LINE=1: the certificate tile is the point column sigma = 1/2
+// itself (one sigma value), for the sign of Hardy's Z there
+// (rh_cert_plan.py): the same window assertions, on an on-line request.
+`ifndef ZETA_CERT_ON_LINE
+  `define ZETA_CERT_ON_LINE 0
+`endif
 `ifndef ZETA_CERT_RTL_LO
   `define ZETA_CERT_RTL_LO '0
 `endif
@@ -175,6 +181,7 @@ module zeta_em_e2e #(
     parameter bit CERTIFY_OFFLINE = `ZETA_CERTIFY_OFFLINE,
     parameter int CERT_COMPONENT = `ZETA_CERT_COMPONENT,
     parameter int CERT_NEGATIVE = `ZETA_CERT_NEGATIVE,
+    parameter bit CERT_ON_LINE = `ZETA_CERT_ON_LINE,
     parameter logic [86:0] CERT_RTL_LO = `ZETA_CERT_RTL_LO,
     parameter logic [86:0] CERT_RTL_HI = `ZETA_CERT_RTL_HI,
     parameter logic [86:0] CERT_ERROR = `ZETA_CERT_ERROR,
@@ -644,9 +651,13 @@ module zeta_em_e2e #(
     if (BOX_MODE || HAS_EXPECT || HAS_BOX_EXPECT || ENTRY_ROWS != N_MAX + 1) begin : incompatible_modes
       $error("ZETA_CERTIFY_OFFLINE requires the full entry table and no sign box or golden words");
     end
-    if (SIGMA_LO < 32'd1 || SIGMA_HI > 32'd65535 || SIGMA_LO > SIGMA_HI ||
-        !(SIGMA_HI < SIGMA_HALF || SIGMA_LO > SIGMA_HALF) || T_LO > T_HI || T_HI[31]) begin : invalid_tile
+    if (!CERT_ON_LINE && (SIGMA_LO < 32'd1 || SIGMA_HI > 32'd65535 || SIGMA_LO > SIGMA_HI ||
+        !(SIGMA_HI < SIGMA_HALF || SIGMA_LO > SIGMA_HALF) || T_LO > T_HI || T_HI[31])) begin : invalid_tile
       $error("ZETA_CERTIFY_OFFLINE requires a legal Q16.16 tile strictly on one side of sigma=0.5");
+    end
+    if (CERT_ON_LINE && (SIGMA_LO != SIGMA_HALF || SIGMA_HI != SIGMA_HALF ||
+        T_LO > T_HI || T_HI[31])) begin : invalid_line_tile
+      $error("ZETA_CERT_ON_LINE requires sigma = 0.5 exactly (ZETA_SIGMA_LO = ZETA_SIGMA_HI = 32'h00008000)");
     end
     if ((CERT_COMPONENT != 0 && CERT_COMPONENT != 1) ||
         (CERT_NEGATIVE != 0 && CERT_NEGATIVE != 1)) begin : invalid_projection
@@ -682,7 +693,7 @@ module zeta_em_e2e #(
     end
 
     ap_offline_request_legal: assert property (@(posedge clk) disable iff (!rst_n)
-        accepted |-> !launched && sigma_input != SIGMA_HALF &&
+        accepted |-> !launched && (CERT_ON_LINE ? sigma_input == SIGMA_HALF : sigma_input != SIGMA_HALF) &&
             sigma_input >= SIGMA_LO && sigma_input <= SIGMA_HI &&
             t_input >= T_LO && t_input <= T_HI);
     ap_offline_single_result: assert property (@(posedge clk) disable iff (!rst_n)

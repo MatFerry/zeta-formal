@@ -1,5 +1,5 @@
 {
- "schema_version": 2,
+ "schema_version": 3,
  "path_plan": "formal/em_compositional/rh_path/t000e227d_r1_s1_m2",
  "path_plan_md5": "b90fededa66782d585e8f51213ab0687",
  "path_plan_settings": "eps_exp=-14 eps1_exp=-16 em_m=2 path_steps=1 t_cand=0x000e227d sigma=0x00007ff8..0x00008008 t=0x000e2275..0x000e2285 rom=2523cbc6e79852ab40ae7c3c68af6bf5",
@@ -3803,6 +3803,260 @@
    },
    "snapshot": "formal/em_compositional/rh_certs/t000e227d_r1_s1_m2/snapshots/p00008005_000e227d_d200.sv",
    "snapshot_md5": "b88b0a820e5301c635ae16fe68494eab"
+  },
+  {
+   "kind": "sign",
+   "sigma_raw": "0x00008000",
+   "t_raw": "0x000e227d",
+   "analytic_projections_dyadic": {
+    "real": [
+     [
+      "235516389680800690722331092020933804419",
+      -148
+     ],
+     [
+      "235516389680800690722331092020934061109",
+      -148
+     ]
+    ],
+    "imag": [
+     [
+      "-184920679248453856908158238085770990115",
+      -145
+     ],
+     [
+      "-92460339624226928454079119042885477751",
+      -144
+     ]
+    ]
+   },
+   "candidate": {
+    "component": "real",
+    "negative": false,
+    "rtl_lo_word": "87'h0fffec84e31ae44bb7b606",
+    "rtl_hi_word": "87'h0fffecdd7a822728dcda0b",
+    "error_word": "87'h0fffeab12ece85ba4a480b",
+    "rtl_magnitude_dyadic": [
+     [
+      "4787763400272501507",
+      -83
+     ],
+     [
+      "15959211334241671691",
+      -84
+     ]
+    ],
+    "error_dyadic": [
+     "12767369067393337355",
+     -86
+    ]
+   },
+   "rtl_check": {
+    "component_word": "87'h0fffecb48d70b2ec85b45d",
+    "flags_clear": true,
+    "passes": true,
+    "value": 6.726104799623468e-07
+   },
+   "snapshot": "formal/em_compositional/rh_certs/t000e227d_r1_s1_m2/snapshots/p00008000_000e227d_re_d200.sv",
+   "snapshot_md5": "1efacd35d90b8d4d47fe4c930435a9ba"
+  },
+  {
+   "kind": "sign",
+   "sigma_raw": "0x00008000",
+   "t_raw": "0x000e227d",
+   "analytic_projections_dyadic": {
+    "real": [
+     [
+      "235516389680800690722331092020933804419",
+      -148
+     ],
+     [
+      "235516389680800690722331092020934061109",
+      -148
+     ]
+    ],
+    "imag": [
+     [
+      "-184920679248453856908158238085770990115",
+      -145
+     ],
+     [
+      "-92460339624226928454079119042885477751",
+      -144
+     ]
+    ]
+   },
+   "candidate": {
+    "component": "imag",
+    "negative": true,
+    "rtl_lo_word": "87'h0fffeed0ada41a397705a4",
+    "rtl_hi_word": "87'h0fffefade608c0853884b4",
+    "error_word": "87'h0fffed8b1e6d66d0fa03c5",
+    "rtl_magnitude_dyadic": [
+     [
+      "3759213790850040169",
+      -80
+     ],
+     [
+      "3132678159041700141",
+      -79
+     ]
+    ],
+    "error_dyadic": [
+     "10024570108933440453",
+     -83
+    ]
+   },
+   "rtl_check": {
+    "component_word": "87'h1fffef8a893c0abf2e54a8",
+    "flags_clear": true,
+    "passes": true,
+    "value": -4.12869669252345e-06
+   },
+   "snapshot": "formal/em_compositional/rh_certs/t000e227d_r1_s1_m2/snapshots/p00008000_000e227d_im_d200.sv",
+   "snapshot_md5": "961a58e540b9e5fbf35093eae57cf5b9"
+  },
+  {
+   "kind": "sign",
+   "sigma_raw": "0x00008000",
+   "t_raw": "0x000e227e",
+   "analytic_projections_dyadic": {
+    "real": [
+     [
+      "-27712890409648771908384441328506515163",
+      -144
+     ],
+     [
+      "-13856445204824385954192220664253249563",
+      -143
+     ]
+    ],
+    "imag": [
+     [
+      "174081834110621897772269043034667899945",
+      -144
+     ],
+     [
+      "174081834110621897772269043034667917251",
+      -144
+     ]
+    ]
+   },
+   "candidate": {
+    "component": "real",
+    "negative": true,
+    "rtl_lo_word": "87'h0fffecfa2fb3dc73525dcb",
+    "rtl_hi_word": "87'h0fffedd07d15e26019f8d5",
+    "error_word": "87'h0fffeba6ca77e84ce193e0",
+    "rtl_magnitude_dyadic": [
+     [
+      "18027825592796339659",
+      -84
+     ],
+     [
+      "15023187993996949717",
+      -83
+     ]
+    ],
+    "error_dyadic": [
+     "375579699849923743",
+     -80
+    ]
+   },
+   "rtl_check": {
+    "component_word": "87'h1fffeda51b1d9d6a914730",
+    "flags_clear": true,
+    "passes": true,
+    "value": -1.2301349687399285e-06
+   },
+   "snapshot": "formal/em_compositional/rh_certs/t000e227d_r1_s1_m2/snapshots/p00008000_000e227e_re_d200.sv",
+   "snapshot_md5": "0f9a71165989fa0db1d2abd9430b52ea"
+  },
+  {
+   "kind": "sign",
+   "sigma_raw": "0x00008000",
+   "t_raw": "0x000e227e",
+   "analytic_projections_dyadic": {
+    "real": [
+     [
+      "-27712890409648771908384441328506515163",
+      -144
+     ],
+     [
+      "-13856445204824385954192220664253249563",
+      -143
+     ]
+    ],
+    "imag": [
+     [
+      "174081834110621897772269043034667899945",
+      -144
+     ],
+     [
+      "174081834110621897772269043034667917251",
+      -144
+     ]
+    ]
+   },
+   "candidate": {
+    "component": "imag",
+    "negative": false,
+    "rtl_lo_word": "87'h0fffefc472699dbca82751",
+    "rtl_hi_word": "87'h0ffff0a3b4ad58c7e1761a",
+    "error_word": "87'h0fffee82f6f113d31ac4e5",
+    "rtl_magnitude_dyadic": [
+     [
+      "14155492704974808913",
+      -81
+     ],
+     [
+      "5898121960406170381",
+      -79
+     ]
+    ],
+    "error_dyadic": [
+     "9436995136649872613",
+     -82
+    ]
+   },
+   "rtl_check": {
+    "component_word": "87'h0ffff083418913a3db2d58",
+    "flags_clear": true,
+    "passes": true,
+    "value": 7.823467127963338e-06
+   },
+   "snapshot": "formal/em_compositional/rh_certs/t000e227d_r1_s1_m2/snapshots/p00008000_000e227e_im_d200.sv",
+   "snapshot_md5": "3e94abf363cb11c6a84d56d2a76b54c5"
+  }
+ ],
+ "sign_change": [
+  {
+   "t_a": "0x000e227d",
+   "t_b": "0x000e227e",
+   "points": [
+    {
+     "t_raw": "0x000e227d",
+     "z_over_windows": [
+      "-234061772835866145685722404332524358319/44601490397061246283071436545296723011960832",
+      "-140437063701519687403928994376614042213/44601490397061246283071436545296723011960832"
+     ]
+    },
+    {
+     "t_raw": "0x000e227e",
+     "z_over_windows": [
+      "132205428065467862524556819841292734843/22300745198530623141535718272648361505980416",
+      "220342380109113104229271204106212998877/22300745198530623141535718272648361505980416"
+     ]
+    }
+   ],
+   "z_a": [
+    "-93624709134346458270787252192955906369/22300745198530623141535718272648361505980416",
+    "-93624709134346458270787252192955886745/22300745198530623141535718272648361505980416"
+   ],
+   "z_b": [
+    "176273904087290483369019293440864130283/22300745198530623141535718272648361505980416",
+    "176273904087290483369019293440864149915/22300745198530623141535718272648361505980416"
+   ]
   }
  ]
 }

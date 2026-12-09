@@ -305,6 +305,7 @@ apply {{zeta_root} {
             ZETA_T_LO [format "32'h%08x" $t_lo] \
             ZETA_T_HI [format "32'h%08x" $t_hi] \
             ZETA_CERTIFY_OFFLINE 0 \
+            ZETA_CERT_ON_LINE {} \
             ZETA_SIGN_BOX 0 \
             ZETA_SYMBOLIC_BOX 0 \
             ZETA_SNAPSHOT {} \
@@ -330,6 +331,7 @@ apply {{zeta_root} {
         ZETA_T_LO [format "32'h%08x" $t_lo] \
         ZETA_T_HI [format "32'h%08x" $t_hi] \
         ZETA_CERTIFY_OFFLINE 0 \
+        ZETA_CERT_ON_LINE {} \
         ZETA_SIGN_BOX 0 \
         ZETA_SYMBOLIC_BOX 0 \
         ZETA_SNAPSHOT {} \

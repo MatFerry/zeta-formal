@@ -204,6 +204,32 @@ if [[ -n $cert_line && -r sim_build/zeta_formal/rom_bind.sv ]]; then
 else
     printf 'skip  e2e certificate job: no committed certificates or rom_bind.sv\n'
 fi
+# An on-line job of the same directory (sign of Hardy's Z, ZETA_CERT_ON_LINE).
+sign_line=$(grep -m1 'ZETA_JOB=sign_.*ZETA_SIGMA_LO=32.h00008000' "$cert_dir/jobs.tsv" 2>/dev/null || true)
+if [[ -n $sign_line && -r sim_build/zeta_formal/rom_bind.sv ]]; then
+    sign_defs=()
+    sign_snap=
+    IFS=$'\t' read -r -a sign_fields <<<"$sign_line"
+    for field in "${sign_fields[@]}"; do
+        case $field in
+            ZETA_CERT*|ZETA_SIGMA_*|ZETA_T_*|ZETA_EM_M=*) sign_defs+=("-D$field") ;;
+            ZETA_SNAPSHOT=*) sign_snap=${field#ZETA_SNAPSHOT=} ;;
+        esac
+    done
+    if [[ -z $sign_snap ]]; then
+        check "e2e on-line certificate job (sign of Z, from reset)" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 \
+            -DZETA_ROM_BIND=1 "${sign_defs[@]}" \
+            "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv sim_build/zeta_formal/rom_bind.sv
+    elif [[ -r $sign_snap ]]; then
+        check "e2e on-line certificate job (sign of Z)" zeta_em_e2e_snapshot -DZETA_CERTIFY_OFFLINE=1 \
+            -DZETA_ROM_BIND=1 "${sign_defs[@]}" \
+            "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv "$sign_snap" sim_build/zeta_formal/rom_bind.sv
+    else
+        printf 'FAIL  e2e on-line certificate job: %s is missing\n' "$sign_snap"; failed=1
+    fi
+else
+    printf 'skip  e2e on-line certificate job: no sign-change jobs or rom_bind.sv\n'
+fi
 check "e2e RH path box" zeta_em_e2e -DZETA_RH_PATH=1 -DZETA_PATH_STEPS=1 -DZETA_EM_M=2 \
     -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
     "-DZETA_PATH_CANDIDATE_T=32'h000e227d" \

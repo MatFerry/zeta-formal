@@ -16,6 +16,7 @@ apply {{zeta_root} {
         ZETA_EM_M $em_m]
     append point_config {
         ZETA_CERTIFY_OFFLINE 1
+        ZETA_CERT_ON_LINE 0
         ZETA_SIGMA_LO 32'h00008001
         ZETA_SIGMA_HI 32'h00008001
         ZETA_T_LO 32'h000e227d
