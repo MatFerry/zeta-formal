@@ -176,6 +176,34 @@ if [[ -r $plan_dir/plan.tsv && -r $plan_snap && -r sim_build/zeta_formal/rom_bin
 else
     printf 'skip  e2e path plan cases: no committed plan, snapshot or rom_bind.sv\n'
 fi
+# A certificate job of the committed plan (rh_cert_plan.py): its defines
+# from jobs.tsv, its certificate-mode snapshot, M = 2, bound tables.
+cert_dir=$comp/rh_certs/t000e227d_r1_s1_m2
+cert_line=$(grep -m1 'ZETA_SIGMA_LO=32.h00008001.*ZETA_T_LO=32.h000e227d' "$cert_dir/jobs.tsv" 2>/dev/null || true)
+if [[ -n $cert_line && -r sim_build/zeta_formal/rom_bind.sv ]]; then
+    cert_defs=()
+    cert_snap=
+    IFS=$'\t' read -r -a cert_fields <<<"$cert_line"
+    for field in "${cert_fields[@]}"; do
+        case $field in
+            ZETA_CERT*|ZETA_SIGMA_*|ZETA_T_*|ZETA_EM_M=*) cert_defs+=("-D$field") ;;
+            ZETA_SNAPSHOT=*) cert_snap=${field#ZETA_SNAPSHOT=} ;;
+        esac
+    done
+    if [[ -z $cert_snap ]]; then
+        check "e2e certificate job (committed plan, from reset)" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 \
+            -DZETA_ROM_BIND=1 "${cert_defs[@]}" \
+            "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv sim_build/zeta_formal/rom_bind.sv
+    elif [[ -r $cert_snap ]]; then
+        check "e2e certificate job (committed plan)" zeta_em_e2e_snapshot -DZETA_CERTIFY_OFFLINE=1 \
+            -DZETA_ROM_BIND=1 "${cert_defs[@]}" \
+            "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv "$cert_snap" sim_build/zeta_formal/rom_bind.sv
+    else
+        printf 'FAIL  e2e certificate job: %s is missing\n' "$cert_snap"; failed=1
+    fi
+else
+    printf 'skip  e2e certificate job: no committed certificates or rom_bind.sv\n'
+fi
 check "e2e RH path box" zeta_em_e2e -DZETA_RH_PATH=1 -DZETA_PATH_STEPS=1 -DZETA_EM_M=2 \
     -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \
     "-DZETA_PATH_CANDIDATE_T=32'h000e227d" \

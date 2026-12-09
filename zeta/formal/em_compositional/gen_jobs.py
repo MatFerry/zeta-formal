@@ -22,6 +22,8 @@ center column. The test is invariant under a common rotation of the results.
 the full ROM and leaves the box coordinates to Jasper.
 """
 
+from __future__ import annotations
+
 import argparse
 import sys
 from collections.abc import Callable

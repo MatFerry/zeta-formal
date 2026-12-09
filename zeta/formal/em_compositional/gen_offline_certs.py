@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, Optional, Tuple
 
 FRAC = 16
 SIGMA_HALF = 1 << (FRAC - 1)
@@ -54,7 +54,7 @@ PASS_PROPERTIES = (
 COVER_PROPERTIES = ("cp_result", "cp_offline_result")
 
 Interval = tuple[Fraction, Fraction]
-Projections = tuple[Interval | None, Interval | None]
+Projections = Tuple[Optional[Interval], Optional[Interval]]
 
 
 def power_of_two(exponent: int) -> Fraction:

@@ -108,6 +108,16 @@
 #         results directories in one call:
 #           python3 formal/em_compositional/summarize.py <dir 1> ... <dir n>
 #         (with each: .../rh_path_<name>/shard*of<n>).
+#   certs the same, on formal/em_compositional/rh_certs/<the plan's name>/:
+#         one job per start of the plan proving that the RTL component lies
+#         in an Arb certificate window that excludes zero, so zeta is not
+#         zero at that counterexample (rh_cert_plan.py; it reads the plan's
+#         starts and words and needs python-flint where it runs). plan_shard,
+#         plan_from and plan_time_limit work as for plan; results go to
+#         sim_build/zeta_compositional/rh_certs_<name>/ with each.
+#         plan_reset_zero 1 starts the jobs of a --word-proof reset
+#         directory with every register zero (ZETA_RESET_ZERO); snapshot
+#         jobs set 0 themselves.
 apply {{zeta_root} {
     set stage full
     set t_cand 0xe227d
@@ -118,8 +128,9 @@ apply {{zeta_root} {
     set plan_shard {}
     set plan_from 1
     set plan_time_limit {}
-    if {$stage ni {full cex plan}} {
-        error "stage must be full, cex or plan, got '$stage'"
+    set plan_reset_zero 0
+    if {$stage ni {full cex plan certs}} {
+        error "stage must be full, cex, plan or certs, got '$stage'"
     }
 
     set t_int [expr {$t_cand >> 16}]
@@ -132,16 +143,22 @@ apply {{zeta_root} {
     set t_lo [expr {max(0, $t_cand - $half_box)}]
     set t_hi [expr {min(0x7fffffff, $t_cand + $half_box)}]
     set name [format "t%08x_r%d_s%d_m%d" $t_cand $radius_exp $path_steps $em_m]
-    if {$stage eq "plan"} {
-        # Stages 2 and 3, from the committed plan directory.
-        set plan_dir [file join $zeta_root formal em_compositional rh_path $name]
-        foreach file {plan.tsv jobs.tsv expected.tsv} {
+    if {$stage in {plan certs}} {
+        # Stages 2 and 3 from the committed plan directory, or the
+        # certificate jobs of its starts (rh_cert_plan.py).
+        set plan_dir [file join $zeta_root formal em_compositional [expr {$stage eq "plan" ? "rh_path" : "rh_certs"}] $name]
+        set plan_index [expr {$stage eq "plan" ? "plan.tsv" : "certificates.json"}]
+        set plan_tool [expr {$stage eq "plan" ? "rh_path_plan.py plan" : "rh_cert_plan.py plan"}]
+        foreach file [list $plan_index jobs.tsv expected.tsv] {
             if {![file isfile [file join $plan_dir $file]]} {
-                error "Missing [file join $plan_dir $file]. Write it with rh_path_plan.py plan (see the header) and update the tree."
+                error "Missing [file join $plan_dir $file]. Write it with $plan_tool (see the header) and update the tree."
             }
         }
         if {$plan_shard ni {"" each} && ![regexp {^[1-9][0-9]*/[1-9][0-9]*$} $plan_shard]} {
             error "plan_shard must be {}, <k>/<n> or each, got '$plan_shard'"
+        }
+        if {$plan_reset_zero ni {0 1}} {
+            error "plan_reset_zero must be 0 or 1, got '$plan_reset_zero'"
         }
         if {$plan_time_limit ne "" && ![regexp {^[1-9][0-9]*[smh]?$} $plan_time_limit]} {
             error "plan_time_limit must be {} or a time such as 90m or 4h, got '$plan_time_limit'"
@@ -163,7 +180,7 @@ apply {{zeta_root} {
             if {![string is integer -strict $plan_from] || $plan_from < 1 || $plan_from > $n} {
                 error "plan_from must be between 1 and $n (the jobs of the plan), got '$plan_from'"
             }
-            set plan_root [file join $zeta_root sim_build zeta_compositional rh_path_$name]
+            set plan_root [file join $zeta_root sim_build zeta_compositional [expr {$stage eq "plan" ? "rh_path" : "rh_certs"}]_$name]
             file mkdir $plan_root
             set plan_runs {}
             for {set k $plan_from} {$k <= $n} {incr k} {
@@ -211,7 +228,7 @@ apply {{zeta_root} {
             # The jobs pin the abstractions themselves; these keep a value left
             # in the session from reaching the suite, and run_suite.tcl's own
             # ZETA_RESULTS_DIR from outliving it.
-            set plan_env [list ZETA_MANIFEST_DIR $plan_dir ZETA_ASSUME_MUL 0 ZETA_RESET_ZERO 0 \
+            set plan_env [list ZETA_MANIFEST_DIR $plan_dir ZETA_ASSUME_MUL 0 ZETA_RESET_ZERO $plan_reset_zero \
                               ZETA_SNAPSHOT {} ZETA_ELABORATE_OPTIONS {} ZETA_SUITE_SHARD $shard]
             if {$results ne ""} {
                 lappend plan_env ZETA_RESULTS_DIR $results

@@ -867,6 +867,46 @@ ends on the same candidate, and a start not in the list trips
 `a_oracle_start`; the stage-1 list's settings line is accepted by the plan
 step; lint elaborates the oracle configuration.
 
+#### Certificates at the counterexamples
+
+The walk explains a counterexample; it does not show that zeta is not zero
+there. `rh_cert_plan.py plan` does that for every start of a path plan,
+with the off-line certificate of `gen_offline_certs.py` on a tile of one
+grid point:
+
+1. Arb (python-flint, 128 bits) encloses Re zeta and Im zeta at the exact
+   point. The component with the larger margin gives a window of Z64 words
+   around its enclosure and a bound E below the window, so every value in
+   the window is within E of zeta and none is zero. This is trusted Arb
+   arithmetic, not a machine-checked proof.
+2. One JasperGold job per point proves that the RTL component lies in the
+   window (`ap_offline_rtl_enclosure`) and above E
+   (`ap_offline_excludes_zero`), with the other certificate assertions.
+
+Before writing a job the script checks the plan's Verilator word against
+the window, and refuses the whole directory if one fails. By default each
+job starts 200 cycles before its result from a certificate-mode snapshot
+(`e2e/state_regs.txt`; the point simulated alone must give the plan's
+word); `--word-proof reset` writes from-reset jobs that take
+`plan_reset_zero` from `run_rh_path.tcl`. `rh_cert_plan.py check
+[--reevaluate]` checks a directory against the plan, the archived (or
+fresh) enclosures, the words and the snapshots. Run it with
+`set stage certs` in `run_rh_path.tcl`, with the same `plan_shard`,
+`plan_from` and `plan_time_limit` as `stage plan`.
+
+At the first zero (`rh_certs/t000e227d_r1_s1_m2/`): all 69 starts have a
+certificate (41 on the real part, 28 on the imaginary part); the
+certificate at 0x8001/0xe227d is the one of `first-zero-neighbor/`. The
+simulated RTL words lie within 1.2e-3 of zeta relative to the component,
+using at most 0.5 % of each window. No JasperGold job has run yet; the
+first-zero neighbour's certificate job closed from a 200-cycle snapshot in
+about 1.6 h (`zns_200`).
+
+What it establishes, once the jobs close: zeta is not zero at any of the
+listed counterexamples (by Arb), and the RTL agrees with zeta there to
+within E (the last 200 cycles proved, the rest simulated). The list itself
+is the plan's Verilator sweep.
+
 ## Finite-width interval exclusion
 
 `zeta_run theorem` runs a standalone SVA check of exact interval arithmetic.
