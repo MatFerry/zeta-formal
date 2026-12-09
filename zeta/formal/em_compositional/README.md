@@ -844,8 +844,16 @@ five raw steps of the zero, every walk ends on 0x8000/0xe227d after one move,
 of the first-zero neighbour (certificate mode, also one request) took about
 1.5 h; the point-mode jobs have not run yet. Run `stage plan` in shards
 (`plan_shard` in `run_rh_path.tcl`, for example `1/30` to `30/30` on 30
-hosts; the walk job is the last line of the manifest) and compare all the
-shard directories together with `summarize.py`.
+hosts; the walk job is the last line of the manifest), or with
+`plan_shard each` in one session, every job as its own shard, each starting
+when the one before has ended (results in
+`sim_build/zeta_compositional/rh_path_<name>/shard<k>of<n>/`, a
+`progress.tsv` there, and sourcing again resumes at the first unfinished
+shard; a finished shard, also one stopped by the time limit, reruns only
+after its `suite_done` file is deleted, and a second session is refused
+while the first one's process lives). `plan_time_limit` (for example `4h`;
+`{}` for none) bounds every job. Compare all
+the shard directories together with `summarize.py`.
 
 What the variant establishes: the last 200 of 2,668 cycles of each word,
 proved in JasperGold from a state taken from Verilator; the walks on those

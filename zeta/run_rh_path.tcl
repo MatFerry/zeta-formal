@@ -82,12 +82,32 @@
 #         --word-proof reset for point jobs from reset). plan.tsv records
 #         which. Then compare with
 #           python3 formal/em_compositional/summarize.py <results>
-#         plan_shard "<k>/<n>" runs only every n-th job from the k-th, so n
-#         sessions on n hosts share the manifest (each with its own results
-#         directory); empty runs them all in this session. The first-zero
-#         neighbour's snapshot job took about 1.5 h, so 89 of them want
-#         shards. Then compare all n directories in one call:
+#         plan_shard selects the jobs:
+#           {}       all of them in this session, one results directory;
+#           "<k>/<n>" only every n-th job from the k-th, so n sessions on n
+#                    hosts share the manifest (each its own results directory);
+#           each     every job in turn in this session, one shard of one job
+#                    each (1/<jobs>, then 2/<jobs>, ...), each starting when
+#                    the one before has ended, into
+#                    sim_build/zeta_compositional/rh_path_<name>/shard<k>of<n>/.
+#                    A finished shard gets a suite_done file; sourcing again
+#                    skips those and restarts the first unfinished one (its
+#                    partial directory is renamed *.aborted-<time>), so a
+#                    lost session resumes where it stopped. plan_from starts
+#                    at a later shard. progress.tsv in the same directory
+#                    lists each shard's job, start, end and outcome. A
+#                    shard with suite_done is never rerun, also when its
+#                    proofs stopped at the time limit: delete that file (or
+#                    the directory) to run it again. While a session runs
+#                    the plan, the file running there names its host and
+#                    pid, and another session refuses to start until that
+#                    process has ended (on another host: delete the file).
+#         plan_time_limit (for example 4h; {} for none, whatever the session
+#         has set) is the prove time limit of every job (ZETA_PROVE_TIME_LIMIT). The first-zero
+#         neighbour's snapshot job took about 1.5 h. Then compare all the
+#         results directories in one call:
 #           python3 formal/em_compositional/summarize.py <dir 1> ... <dir n>
+#         (with each: .../rh_path_<name>/shard*of<n>).
 apply {{zeta_root} {
     set stage full
     set t_cand 0xe227d
@@ -96,6 +116,8 @@ apply {{zeta_root} {
     set em_m 2
     set cex_max 1000
     set plan_shard {}
+    set plan_from 1
+    set plan_time_limit {}
     if {$stage ni {full cex plan}} {
         error "stage must be full, cex or plan, got '$stage'"
     }
@@ -118,24 +140,127 @@ apply {{zeta_root} {
                 error "Missing [file join $plan_dir $file]. Write it with rh_path_plan.py plan (see the header) and update the tree."
             }
         }
-        # The jobs pin the abstractions themselves; these keep a value left
-        # in the session from reaching the suite, and run_suite.tcl's own
-        # ZETA_RESULTS_DIR from outliving it.
-        set plan_env [list ZETA_MANIFEST_DIR $plan_dir ZETA_ASSUME_MUL 0 ZETA_RESET_ZERO 0 \
-                          ZETA_SNAPSHOT {} ZETA_ELABORATE_OPTIONS {} ZETA_SUITE_SHARD $plan_shard]
-        set plan_saved {}
-        foreach key [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR] {
-            if {[info exists ::env($key)]} { dict set plan_saved $key $::env($key) }
+        if {$plan_shard ni {"" each} && ![regexp {^[1-9][0-9]*/[1-9][0-9]*$} $plan_shard]} {
+            error "plan_shard must be {}, <k>/<n> or each, got '$plan_shard'"
         }
-        dict for {key value} $plan_env { set ::env($key) $value }
-        set point_dir [pwd]
-        set code [catch {uplevel #0 [list source [file join $zeta_root formal em_compositional run_suite.tcl]]} \
-                      point_message point_options]
-        foreach key [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR] { unset -nocomplain ::env($key) }
-        dict for {key value} $plan_saved { set ::env($key) $value }
-        cd $point_dir
-        if {$code} {
-            return -options $point_options $point_message
+        if {$plan_time_limit ne "" && ![regexp {^[1-9][0-9]*[smh]?$} $plan_time_limit]} {
+            error "plan_time_limit must be {} or a time such as 90m or 4h, got '$plan_time_limit'"
+        }
+        # Each run: shard, results directory ({} = run_suite.tcl's choice).
+        set plan_runs [list $plan_shard {}]
+        set plan_root {}
+        if {$plan_shard eq "each"} {
+            set plan_jobs {}
+            set in [open [file join $plan_dir jobs.tsv] r]
+            while {[gets $in line] >= 0} {
+                if {$line eq ""} continue
+                set job ?
+                regexp {(?:^|\t)ZETA_JOB=([^\t]+)} $line -> job
+                lappend plan_jobs $job
+            }
+            close $in
+            set n [llength $plan_jobs]
+            if {![string is integer -strict $plan_from] || $plan_from < 1 || $plan_from > $n} {
+                error "plan_from must be between 1 and $n (the jobs of the plan), got '$plan_from'"
+            }
+            set plan_root [file join $zeta_root sim_build zeta_compositional rh_path_$name]
+            file mkdir $plan_root
+            set plan_runs {}
+            for {set k $plan_from} {$k <= $n} {incr k} {
+                lappend plan_runs $k/$n [file join $plan_root shard${k}of$n]
+            }
+            # One session at a time: a second one would rename the first
+            # one's live directory and write into the same files.
+            set owner_file [file join $plan_root running]
+            if {[file exists $owner_file]} {
+                set in [open $owner_file r]
+                lassign [split [string trim [read $in]]] owner_host owner_pid
+                close $in
+                set owner_alive 1
+                if {[string equal -nocase $owner_host [info hostname]] && [string is integer -strict $owner_pid]} {
+                    set owner_alive [expr {$owner_pid == [pid] ? 0 :
+                        [file isdirectory /proc/$owner_pid] || [catch {exec kill -0 $owner_pid}] == 0}]
+                }
+                if {$owner_alive} {
+                    error "Another session (host $owner_host, pid $owner_pid) may still be running this plan. Source again once it has ended, or delete $owner_file if it has."
+                }
+            }
+            set out [open $owner_file w]
+            puts $out "[info hostname] [pid]"
+            close $out
+            puts "zeta rh_path: $n job(s), shards $plan_from to $n one after another, results in $plan_root"
+        }
+        set plan_failed {}
+        set point_message {}
+        foreach {shard results} $plan_runs {
+            if {$results ne ""} {
+                set k [lindex [split $shard /] 0]
+                set job [lindex $plan_jobs [expr {$k - 1}]]
+                if {[file exists [file join $results suite_done]]} {
+                    puts "zeta rh_path: shard $shard ($job) finished before, skipped"
+                    continue
+                }
+                if {[file exists $results]} {
+                    set aside $results.aborted-[clock seconds]
+                    file rename $results $aside
+                    puts "zeta rh_path: shard $shard did not finish before; its directory is now $aside"
+                }
+                set started [clock format [clock seconds] -format {%Y-%m-%d %H:%M:%S}]
+                puts "zeta rh_path: shard $shard ($job) starts $started"
+            }
+            # The jobs pin the abstractions themselves; these keep a value left
+            # in the session from reaching the suite, and run_suite.tcl's own
+            # ZETA_RESULTS_DIR from outliving it.
+            set plan_env [list ZETA_MANIFEST_DIR $plan_dir ZETA_ASSUME_MUL 0 ZETA_RESET_ZERO 0 \
+                              ZETA_SNAPSHOT {} ZETA_ELABORATE_OPTIONS {} ZETA_SUITE_SHARD $shard]
+            if {$results ne ""} {
+                lappend plan_env ZETA_RESULTS_DIR $results
+            }
+            # {} is no limit: run.tcl's none, so a value left in the session does not apply.
+            lappend plan_env ZETA_PROVE_TIME_LIMIT [expr {$plan_time_limit eq "" ? "none" : $plan_time_limit}]
+            set plan_saved {}
+            foreach key [lsort -unique [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR]] {
+                if {[info exists ::env($key)]} { dict set plan_saved $key $::env($key) }
+            }
+            dict for {key value} $plan_env { set ::env($key) $value }
+            set point_dir [pwd]
+            set code [catch {uplevel #0 [list source [file join $zeta_root formal em_compositional run_suite.tcl]]} \
+                          point_message point_options]
+            foreach key [lsort -unique [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR]] { unset -nocomplain ::env($key) }
+            dict for {key value} $plan_saved { set ::env($key) $value }
+            cd $point_dir
+            if {$results eq ""} {
+                if {$code} {
+                    return -options $point_options $point_message
+                }
+                continue
+            }
+            # One line per shard, whatever happened; suite_done only when the
+            # suite ran to its end (its proofs may still be open or failing:
+            # summarize.py says which).
+            set ended [clock format [clock seconds] -format {%Y-%m-%d %H:%M:%S}]
+            set outcome [expr {$code ? "error: [string map [list "\n" " " "\t" " "] $point_message]" : "ran"}]
+            set out [open [file join $plan_root progress.tsv] a]
+            puts $out [join [list $shard $job $started $ended $outcome] "\t"]
+            close $out
+            if {$code} {
+                lappend plan_failed $shard
+                puts "zeta rh_path: shard $shard ($job) stopped with an error: $point_message"
+            } elseif {[file isdirectory $results]} {
+                set out [open [file join $results suite_done] w]
+                puts $out $ended
+                close $out
+            }
+        }
+        if {$plan_root ne ""} {
+            file delete -force $owner_file
+            set n [llength $plan_jobs]
+            puts "zeta rh_path: compare with"
+            puts "  python3 formal/em_compositional/summarize.py [file join $plan_root shard*of$n]"
+            if {[llength $plan_failed]} {
+                error "Shards that stopped with an error (rerun by sourcing again): $plan_failed"
+            }
+            return "zeta rh_path: shards $plan_from to $n done"
         }
         # Stop here: the full path below is another stage.
         return $point_message
