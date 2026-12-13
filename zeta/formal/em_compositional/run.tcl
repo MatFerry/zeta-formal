@@ -268,7 +268,8 @@ switch -- $kind {
             lappend defines +define+ZETA_ASSUME_SYMMETRY=1
         }
         # ZETA_ASSUME_XI_COLUMN=1: the monotonicity of |xi| right of the line
-        # (conditional on RH), sigma <= 1/2 + tolerance from t = 10 up. The run
+        # (Lean theorem BoundedH.boundedH for t < 32768, from the known zeros),
+        # sigma <= 1/2 + tolerance from t = 10 up. The run
         # is made at ZETA_EPS_EXP and stands for ZETA_XI_CLAIM_EPS_EXP on the
         # columns it leaves out; the harness checks the lift. The sigma
         # tolerance must be given, or it follows the raised ZETA_EPS_EXP.
@@ -359,7 +360,7 @@ switch -- $kind {
                 if {$t_hi >= 655360 && $xi_prunes && !($sigma_lo <= $xi_column && $xi_column <= $sigma_hi)} {
                     error [format "ZETA_ASSUME_XI_COLUMN: the box does not hold the column 0x%08x that the removed requests are reduced to" $xi_column]
                 }
-                puts [format "zeta: ZETA_ASSUME_XI_COLUMN (conditional on RH): checked at 2^%d on sigma_raw <= 0x%08x from t = 10 up; stands for 2^%d with a sigma tolerance of %d steps" \
+                puts [format "zeta: ZETA_ASSUME_XI_COLUMN (bounded H, from the zeros below 100013): checked at 2^%d on sigma_raw <= 0x%08x from t = 10 up; stands for 2^%d with a sigma tolerance of %d steps" \
                     $eps_exp $xi_column $xi_claim_exp $xi_tolerance]
             }
             if {$rh_path && ($sigma_hi > 65534 || $eps_exp > -10)} {

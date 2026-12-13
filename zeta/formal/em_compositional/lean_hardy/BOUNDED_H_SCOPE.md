@@ -11,13 +11,17 @@ smmercuri/zeta (`fccb9f74`), `Zeta.riemannHypothesisUpTo_100013` and its
 no `sorry` in those four files, the Apache-2.0 license, and that Mathlib master
 has no `riemannXi`.
 
-**Status (2026-12-13):** WP2 and WP7 are done in `BoundedH.lean` of this
-project (Lean/Mathlib v4.36.0): `BoundedH.pair_pos`, `BoundedH.pair_re_pos`
-and `BoundedH.strictMonoOn_norm_of_re_logDeriv_pos`. They compile with
-`lake build`, and `#guard_msgs` blocks pin their axioms to `propext`,
-`Classical.choice` and `Quot.sound`. They import only Mathlib, so they can be
-moved to the v4.35.0 zeta checkout (add `module` there). WP0, WP1, WP3-WP6, WP8
-and WP9 are not started.
+**Status (2026-12-13): done.** `BoundedH.boundedH` is proved, without
+`sorry`, and depends only on `propext`, `Classical.choice` and `Quot.sound`
+(pinned by `#guard_msgs`). WP2 and WP7 are in `BoundedH.lean` of this project
+(Mathlib v4.36.0, and copied with a module header into the zeta checkout); WP1,
+WP3-WP6 and WP8 are in `bounded_h_zeta/Main.lean`. `bounded_h_zeta/build_in_zeta.sh
+<dir>` clones smmercuri/zeta at v1-1e5 if needed, installs both, builds the zero
+certificates with `--proofs=discard` and builds the library. On the 8 GB M1 Mac:
+certificates 1 h 35 min on one worker, BoundedH under a minute. WP5 took the
+analytic route (b): with no zero, xi = (1/2) e^{Bs}, xi(1) = 1/2 forces B = 0, and
+xi(2) = pi/6 gives pi = 3. The certificate proof terms were discarded after the
+kernel check, so a downstream file must start with `module`.
 
 How the facts below are labelled:
 - **[verified]**: read in a source during this workflow run. Sources are listed in section 7. In the review pass I re-read the smmercuri/zeta declarations directly in the clone at main `4704234`. I also compared blob hashes against tag `v1-1e5` through the GitHub API (section 3).

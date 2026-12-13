@@ -179,7 +179,7 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_EXPECT_EM_M` | The M that `ZETA_EXPECT_RE/IM` were made with (default 50); it must equal `ZETA_EM_M`. The point jobs of a path plan set it to the plan's M. |
 | `ZETA_CEX_LOOP`, `ZETA_CEX_SKIP_RADIUS`, `ZETA_CEX_FILE` | Kind `e2e`, point and window runs: collect up to `ZETA_CEX_LOOP` counterexamples of `ap_small_implies_near_half` (see "Listing the counterexamples"). Each one is assumed never to be requested again, written to `ZETA_CEX_FILE` (default `<results>/<job>.cex.tsv`, tied to the settings it was made with), and the property is proved again; the last status goes to `<job>.final.tsv`. `ZETA_CEX_SKIP_RADIUS=<r>` excludes the square of r raw steps around each one. |
 | `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
-| `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` | Kind `e2e`, point and window runs, **conditional on RH**: adds `a_xi_monotone_column`, which confines requests from `t = 10` up to sigma at or below the first column right of the sigma tolerance, `1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP`. The run is made at `ZETA_EPS_EXP` and stands for the property at `2**ZETA_XI_CLAIM_EPS_EXP` on the columns it leaves out (see "Assume 2: the xi column"). `ZETA_EPS_EXP` must be at least `ZETA_XI_CLAIM_EPS_EXP` + 1, 2, 3 or 4 for `ZETA_T_HI` up to t = 96, 1536, 24576 or the top, `ZETA_EPS_FROM_RE_ONEHALF_EXP` must be given, and the box must hold the column whenever, at `t >= 10`, an assumption removes requests of it that could fail (outside the sigma tolerance); `run.tcl` and the harness both refuse anything else. `run_rh.tcl` sets it from its `xi_column` option (default 0), `run_rh_path.tcl` clears it, and `rh_path_plan.py` refuses a counterexample list made with it. |
+| `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` | Kind `e2e`, point and window runs; rests on the Lean theorem `BoundedH.boundedH` (from the known zeros, not RH): adds `a_xi_monotone_column`, which confines requests from `t = 10` up to sigma at or below the first column right of the sigma tolerance, `1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP`. The run is made at `ZETA_EPS_EXP` and stands for the property at `2**ZETA_XI_CLAIM_EPS_EXP` on the columns it leaves out (see "Assume 2: the xi column"). `ZETA_EPS_EXP` must be at least `ZETA_XI_CLAIM_EPS_EXP` + 1, 2, 3 or 4 for `ZETA_T_HI` up to t = 96, 1536, 24576 or the top, `ZETA_EPS_FROM_RE_ONEHALF_EXP` must be given, and the box must hold the column whenever, at `t >= 10`, an assumption removes requests of it that could fail (outside the sigma tolerance); `run.tcl` and the harness both refuse anything else. `run_rh.tcl` sets it from its `xi_column` option (default 0), `run_rh_path.tcl` clears it, and `rh_path_plan.py` refuses a counterexample list made with it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
 | `ZETA_ELABORATE_OPTIONS` | Extra `elaborate` options |
 | `ZETA_CTRL_N_BOUND`, `ZETA_CTRL_M_BOUND` | Optional count bounds for `ctrl` |
@@ -702,13 +702,17 @@ and so the list file, from the window.
 
 `ZETA_ASSUME_XI_COLUMN=1` adds a second assumption about exact zeta,
 `a_xi_monotone_column`. Unlike Assume 1 (`ZETA_ASSUME_SYMMETRY`, Spira's
-inequality), it is **conditional on the Riemann Hypothesis**: Sondow and
-Dumitrescu (Period. Math. Hungar. 60 (2010) 37-40, Corollary 1) show that RH
-holds if and only if `|xi(sigma + i t)|` is strictly increasing in sigma on
-sigma > 1/2 for every t, with `xi(s) = (1/2) s (s-1) pi^(-s/2) Gamma(s/2) zeta(s)`.
-A Lean proof of RH was announced in November 2026 and has been machine-checked;
-the harness still labels the assumption as conditional, and a run that uses
-it is not evidence about where the zeros are.
+inequality), it rests on the zero locations. Its hypothesis is that
+`|xi(sigma + i t)|` is strictly increasing in sigma on sigma > 1/2, with
+`xi(s) = (1/2) s (s-1) pi^(-s/2) Gamma(s/2) zeta(s)`. For every t that is
+equivalent to RH (Sondow and Dumitrescu, Period. Math. Hungar. 60 (2010) 37-40,
+Corollary 1). For `|t| <= 32768`, which covers every legal `t_raw`, it is the
+Lean theorem `BoundedH.boundedH` in `lean_hardy/bounded_h_zeta/` (standard
+axioms only; build it with `build_in_zeta.sh` there). That proof does not
+assume RH: it uses the Hadamard product of xi from smmercuri/zeta and its
+kernel-checked verification that no zero below height 100013 is off the line.
+So a run with the assumption is still not independent evidence about where
+the zeros are: it checks the RTL against facts that already include them.
 
 What it does. `|zeta|` itself is not monotone right of the line, but `|xi|`
 is, and the gamma factor between `xi` and `zeta` grows by at most R(T) across
@@ -779,8 +783,9 @@ loses only those is accepted.
 A Lean proof of the monotonicity at these heights without assuming RH, from
 the known zeros below height 100013 (smmercuri/zeta), is scoped in
 `lean_hardy/BOUNDED_H_SCOPE.md`: about 350-500 new lines on Lean v4.35.0. Of
-its work packages, WP2 (the pair inequality) and WP7 (a positive real part of
-the log-derivative gives strict increase) are proved in `lean_hardy/BoundedH.lean`.
+its work packages, WP2 and WP7 are in `lean_hardy/BoundedH.lean` (Mathlib
+only) and the rest in `lean_hardy/bounded_h_zeta/Main.lean`; all of them are
+proved.
 
 Checked so far: `scripts/formal_lint.sh` (two cases, Verilator and slang),
 the guard cases above in both tools, and the `run.tcl` checks in `tclsh`. Not

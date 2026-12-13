@@ -103,7 +103,8 @@
 `endif
 // ZETA_ASSUME_XI_COLUMN=1 adds a_xi_monotone_column: from t = 10 up, requests
 // are confined to sigma <= 1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP, the first
-// column right of the sigma tolerance. Conditional on RH: see the assumption.
+// column right of the sigma tolerance. Rests on a Lean theorem (bounded H) and
+// on known zeros, not on RH: see the assumption.
 // ZETA_XI_CLAIM_EPS_EXP is the output threshold the run stands for on the
 // columns it leaves out; ZETA_EPS_EXP must be above it by the lift the
 // assumption states, and ZETA_EPS_FROM_RE_ONEHALF_EXP must be given (its
@@ -381,11 +382,15 @@ module zeta_em_e2e #(
         accepted |-> sigma_input >= SIGMA_HALF || t_input < SYMMETRY_T_MIN);
   end
 
-  // Assume 2, horizontal monotonicity of xi. CONDITIONAL ON RH.
-  // xi(s) = G(s) zeta(s), G(s) = (1/2) s (s-1) pi^(-s/2) Gamma(s/2). Sondow and
-  // Dumitrescu (Period. Math. Hungar. 60 (2010) 37-40, Corollary 1): RH holds
-  // if and only if |xi(sigma + i*t)| is strictly increasing in sigma on
-  // sigma > 1/2, for every t. The gamma factor grows by at most R(T) between
+  // Assume 2, horizontal monotonicity of xi at the harness heights.
+  // xi(s) = G(s) zeta(s), G(s) = (1/2) s (s-1) pi^(-s/2) Gamma(s/2). For every t
+  // it is equivalent to RH (Sondow and Dumitrescu, Period. Math. Hungar. 60
+  // (2010), Corollary 1). For |t| <= 32768 it is the Lean theorem
+  // BoundedH.boundedH: |xi(sigma + i*t)| is strictly increasing in sigma on
+  // sigma > 1/2 (lean_hardy/bounded_h_zeta/, built on smmercuri/zeta v1-1e5;
+  // standard axioms only). That proof does not assume RH: it uses the Hadamard
+  // product of xi and the kernel-checked verification that no zero below
+  // height 100013 is off the line. The gamma factor grows by at most R(T) between
   // two points of one height in [1/2, 1], 10 <= t <= T:
   //   R = 1.9776 (T = 96), 3.9545 (1536), 7.9090 (24576), 8.4988 (32768),
   // upper bounds in ball arithmetic by formal/em_compositional/xi_lift_cert.py
@@ -405,8 +410,9 @@ module zeta_em_e2e #(
   // not decided and needs a run without this assumption. Next to a zero rho
   // the column can pass only if |zeta'(rho)| * SIGMA_EPS_RAW * 2^-16 is about
   // 2^EPS_EXP or more, so the sigma tolerance has to grow with the lift.
-  // What this does not check: zero locations right of s0 (they are taken
-  // from RH, which the property is the RTL form of), and the other assertions
+  // What this does not check: zero locations right of s0 (they come from the
+  // zero verification behind bounded H, the same facts the property checks
+  // against the RTL), and the other assertions
   // on the requests it removes. The argument is for exact zeta. With an RTL
   // error of at most e on both results it needs
   //   e <= 2^XI_CLAIM_EPS_EXP * (2^L / R - 1) / (1 + 1/R),

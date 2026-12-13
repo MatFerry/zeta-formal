@@ -22,10 +22,11 @@
 # 1 - sigma being no larger for sigma < 1/2; nothing here proves it. Set it to
 # 0 to check both halves.
 #
-# xi_column = 1 adds a_xi_monotone_column (assume 2, CONDITIONAL ON RH): from
+# xi_column = 1 adds a_xi_monotone_column (assume 2): from
 # t = 10 up, requests are confined to sigma <= 1/2 + 2^eps1_exp, the first
 # column right of the sigma tolerance. It rests on the monotonicity of |xi|
-# right of the line (Sondow and Dumitrescu, equivalent to RH) and on a bound on
+# right of the line, proved in Lean for |t| <= 32768 from the known zeros
+# (BoundedH.boundedH; for all t it is equivalent to RH), and on a bound on
 # the gamma factor; see "Assume 2: the xi column" in the README. eps_exp is
 # then the threshold the run stands for: the proof is made at eps_exp + lift,
 # the lift being 1, 2, 3 or 4 for a top height up to t = 96, 1536, 24576 or
