@@ -776,6 +776,11 @@ column, or (with Assume 1) columns left of the line beyond the tolerance.
 Requests Assume 1 removes inside the tolerance cannot fail, so a box that
 loses only those is accepted.
 
+A Lean proof of the monotonicity at these heights without assuming RH, from
+the known zeros below height 100013 (smmercuri/zeta), is scoped in
+`lean_hardy/BOUNDED_H_SCOPE.md`: about 350-500 new lines on Lean v4.35.0, not
+started.
+
 Checked so far: `scripts/formal_lint.sh` (two cases, Verilator and slang),
 the guard cases above in both tools, and the `run.tcl` checks in `tclsh`. Not
 run in JasperGold.
