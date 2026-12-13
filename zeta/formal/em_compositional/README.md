@@ -179,7 +179,7 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_EXPECT_EM_M` | The M that `ZETA_EXPECT_RE/IM` were made with (default 50); it must equal `ZETA_EM_M`. The point jobs of a path plan set it to the plan's M. |
 | `ZETA_CEX_LOOP`, `ZETA_CEX_SKIP_RADIUS`, `ZETA_CEX_FILE` | Kind `e2e`, point and window runs: collect up to `ZETA_CEX_LOOP` counterexamples of `ap_small_implies_near_half` (see "Listing the counterexamples"). Each one is assumed never to be requested again, written to `ZETA_CEX_FILE` (default `<results>/<job>.cex.tsv`, tied to the settings it was made with), and the property is proved again; the last status goes to `<job>.final.tsv`. `ZETA_CEX_SKIP_RADIUS=<r>` excludes the square of r raw steps around each one. |
 | `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
-| `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` | Kind `e2e`, point and window runs, **conditional on RH**: adds `a_xi_monotone_column`, which confines requests from `t = 10` up to sigma at or below the first column right of the sigma tolerance, `1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP`. The run is made at `ZETA_EPS_EXP` and stands for the property at `2**ZETA_XI_CLAIM_EPS_EXP` on the columns it leaves out (see "Assume 2: the xi column"). `ZETA_EPS_EXP` must be at least `ZETA_XI_CLAIM_EPS_EXP` + 1, 2, 3 or 4 for `ZETA_T_HI` up to t = 96, 1536, 24576 or the top, `ZETA_EPS_FROM_RE_ONEHALF_EXP` must be given, and the box must hold the column whenever, at `t >= 10`, an assumption removes requests of it that could fail (outside the sigma tolerance); `run.tcl` and the harness both refuse anything else. `run_rh.tcl` and `run_rh_path.tcl` clear it, and `rh_path_plan.py` refuses a counterexample list made with it. |
+| `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` | Kind `e2e`, point and window runs, **conditional on RH**: adds `a_xi_monotone_column`, which confines requests from `t = 10` up to sigma at or below the first column right of the sigma tolerance, `1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP`. The run is made at `ZETA_EPS_EXP` and stands for the property at `2**ZETA_XI_CLAIM_EPS_EXP` on the columns it leaves out (see "Assume 2: the xi column"). `ZETA_EPS_EXP` must be at least `ZETA_XI_CLAIM_EPS_EXP` + 1, 2, 3 or 4 for `ZETA_T_HI` up to t = 96, 1536, 24576 or the top, `ZETA_EPS_FROM_RE_ONEHALF_EXP` must be given, and the box must hold the column whenever, at `t >= 10`, an assumption removes requests of it that could fail (outside the sigma tolerance); `run.tcl` and the harness both refuse anything else. `run_rh.tcl` sets it from its `xi_column` option (default 0), `run_rh_path.tcl` clears it, and `rh_path_plan.py` refuses a counterexample list made with it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
 | `ZETA_ELABORATE_OPTIONS` | Extra `elaborate` options |
 | `ZETA_CTRL_N_BOUND`, `ZETA_CTRL_M_BOUND` | Optional count bounds for `ctrl` |
@@ -748,6 +748,13 @@ whole height range:
 (column `0x00008040`, 65 columns kept per row from `t = 10` up instead of
 32,768 with Assume 1 alone). Zeros with a small `|zeta'|` still fail on the
 column.
+
+In `run_rh.tcl`, set `xi_column 1` and `eps1_exp -10` at the top of the file.
+Its `eps_exp` then becomes the claimed threshold: it passes
+`ZETA_XI_CLAIM_EPS_EXP = eps_exp` and `ZETA_EPS_EXP = eps_exp` + the lift for
+the top height of the window (`ZETA_T_HI`, the whole range if unset), and the
+job name gets `_xi` (for example `rh_xi`, `rh_xi_h00600000`), so its
+counterexample list is separate from the plain run's.
 
 What it does not check. Zero locations right of `s0` (they come from RH); the
 other assertions (`ap_flags_clear`, `ap_result_normalized`,
