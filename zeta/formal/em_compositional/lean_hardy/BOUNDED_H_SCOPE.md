@@ -9,7 +9,15 @@ smmercuri/zeta (`fccb9f74`), `Zeta.riemannHypothesisUpTo_100013` and its
 `riemannXi`, `logDeriv_riemannXi_eq`, `exists_equiv_riemannXiZeros_one_sub_conj`,
 `hadamardConst_add_tsum_re_inv_riemannXiZeros_eq_zero` and `RiemannHypothesisUpTo`,
 no `sorry` in those four files, the Apache-2.0 license, and that Mathlib master
-has no `riemannXi`. Nothing here has been built.
+has no `riemannXi`.
+
+**Status (2026-12-13):** WP2 and WP7 are done in `BoundedH.lean` of this
+project (Lean/Mathlib v4.36.0): `BoundedH.pair_pos`, `BoundedH.pair_re_pos`
+and `BoundedH.strictMonoOn_norm_of_re_logDeriv_pos`. They compile with
+`lake build`, and `#guard_msgs` blocks pin their axioms to `propext`,
+`Classical.choice` and `Quot.sound`. They import only Mathlib, so they can be
+moved to the v4.35.0 zeta checkout (add `module` there). WP0, WP1, WP3-WP6, WP8
+and WP9 are not started.
 
 How the facts below are labelled:
 - **[verified]**: read in a source during this workflow run. Sources are listed in section 7. In the review pass I re-read the smmercuri/zeta declarations directly in the clone at main `4704234`. I also compared blob hashes against tag `v1-1e5` through the GitHub API (section 3).

@@ -778,8 +778,9 @@ loses only those is accepted.
 
 A Lean proof of the monotonicity at these heights without assuming RH, from
 the known zeros below height 100013 (smmercuri/zeta), is scoped in
-`lean_hardy/BOUNDED_H_SCOPE.md`: about 350-500 new lines on Lean v4.35.0, not
-started.
+`lean_hardy/BOUNDED_H_SCOPE.md`: about 350-500 new lines on Lean v4.35.0. Of
+its work packages, WP2 (the pair inequality) and WP7 (a positive real part of
+the log-derivative gives strict increase) are proved in `lean_hardy/BoundedH.lean`.
 
 Checked so far: `scripts/formal_lint.sh` (two cases, Verilator and slang),
 the guard cases above in both tools, and the `run.tcl` checks in `tclsh`. Not
