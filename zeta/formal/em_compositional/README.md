@@ -179,6 +179,7 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_EXPECT_EM_M` | The M that `ZETA_EXPECT_RE/IM` were made with (default 50); it must equal `ZETA_EM_M`. The point jobs of a path plan set it to the plan's M. |
 | `ZETA_CEX_LOOP`, `ZETA_CEX_SKIP_RADIUS`, `ZETA_CEX_FILE` | Kind `e2e`, point and window runs: collect up to `ZETA_CEX_LOOP` counterexamples of `ap_small_implies_near_half` (see "Listing the counterexamples"). Each one is assumed never to be requested again, written to `ZETA_CEX_FILE` (default `<results>/<job>.cex.tsv`, tied to the settings it was made with), and the property is proved again; the last status goes to `<job>.final.tsv`. `ZETA_CEX_SKIP_RADIUS=<r>` excludes the square of r raw steps around each one. |
 | `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
+| `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` | Kind `e2e`, point and window runs, **conditional on RH**: adds `a_xi_monotone_column`, which confines requests from `t = 10` up to sigma at or below the first column right of the sigma tolerance, `1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP`. The run is made at `ZETA_EPS_EXP` and stands for the property at `2**ZETA_XI_CLAIM_EPS_EXP` on the columns it leaves out (see "Assume 2: the xi column"). `ZETA_EPS_EXP` must be at least `ZETA_XI_CLAIM_EPS_EXP` + 1, 2, 3 or 4 for `ZETA_T_HI` up to t = 96, 1536, 24576 or the top, `ZETA_EPS_FROM_RE_ONEHALF_EXP` must be given, and the box must hold the column whenever, at `t >= 10`, an assumption removes requests of it that could fail (outside the sigma tolerance); `run.tcl` and the harness both refuse anything else. `run_rh.tcl` and `run_rh_path.tcl` clear it, and `rh_path_plan.py` refuses a counterexample list made with it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
 | `ZETA_ELABORATE_OPTIONS` | Extra `elaborate` options |
 | `ZETA_CTRL_N_BOUND`, `ZETA_CTRL_M_BOUND` | Optional count bounds for `ctrl` |
@@ -204,7 +205,7 @@ every case. Values of
 these exported in the shell are ignored during the suite. Change them with
 the `gen_jobs.py` options. `ZETA_EM_M`, `ZETA_RH_PATH`, `ZETA_PATH_STEPS`,
 `ZETA_PATH_CANDIDATE_T`, `ZETA_PATH_PLAN`, `ZETA_EXPECT_EM_M`,
-`ZETA_ASSUME_SYMMETRY` and `ZETA_SNAPSHOT` are cleared in the same way, and
+`ZETA_ASSUME_SYMMETRY`, `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` and `ZETA_SNAPSHOT` are cleared in the same way, and
 `gen_jobs.py` emits none of them: suite cases run at M = 50 from reset without
 the path mode or the symmetry assumption unless a `jobs.tsv` line sets them
 (the manifest of a path plan does). The counterexample loop (`ZETA_CEX_*`) is
@@ -650,17 +651,23 @@ The list is read at the start and its points are excluded before the property
 is proved, so a second run continues the first. Its second line records the
 settings it was made with (both epsilon exponents, the symmetry assumption,
 M, the radius, the box, the md5 of the bound tables (`rom=`, `readmemh`
-without them), `ZETA_ASSUME_MUL` and `ZETA_RESET_ZERO`); under other settings the run stops and asks for
+without them), `ZETA_ASSUME_MUL` and `ZETA_RESET_ZERO`, and under the xi column assumption
+`xi_column=1` with the claimed threshold); under other settings the run stops and asks for
 the file to be moved aside. A point can be added by hand if it is one that
 can fail: inside the box, outside the sigma tolerance, and not ruled out by
-the symmetry assumption. With `ZETA_CEX_SKIP_RADIUS=<r>` the square of r raw
+the symmetry or the xi column assumption. With `ZETA_CEX_SKIP_RADIUS=<r>` the square of r raw
 steps around each point is excluded, which gives about one point per zero
 instead of all of them.
 
 The status in `<job>.final.tsv` says what the list is worth. `proven` means no
 trace that avoids the listed points (and, with the radius, their squares)
 fails the property, on the part of the box the assumptions allow: with
-`ZETA_ASSUME_SYMMETRY=1` the left half from t = 10 up is not checked. `cex`
+`ZETA_ASSUME_SYMMETRY=1` the left half from t = 10 up is not checked, and
+with `ZETA_ASSUME_XI_COLUMN=1` the columns right of the xi column from t = 10
+up are not checked; there the result stands for the claimed threshold, except
+on every row where an exclusion covers the xi column (the rows of listed
+points, and with `ZETA_CEX_SKIP_RADIUS` every row within the radius of one),
+which are not decided. `cex`
 means the loop stopped early, at the limit or on a trace it could not use, and
 counterexamples remain. `ar_cex` means a trace on an abstraction was reported
 and not read. Unprocessed, processing or error means nothing is known. Any
@@ -690,6 +697,81 @@ answer.
 To spread the heights over hosts, give each host its own window
 (`ZETA_T_LO`, `ZETA_T_HI`) and job name; `run_rh.tcl` derives the job name,
 and so the list file, from the window.
+
+## Assume 2: the xi column
+
+`ZETA_ASSUME_XI_COLUMN=1` adds a second assumption about exact zeta,
+`a_xi_monotone_column`. Unlike Assume 1 (`ZETA_ASSUME_SYMMETRY`, Spira's
+inequality), it is **conditional on the Riemann Hypothesis**: Sondow and
+Dumitrescu (Period. Math. Hungar. 60 (2010) 37-40, Corollary 1) show that RH
+holds if and only if `|xi(sigma + i t)|` is strictly increasing in sigma on
+sigma > 1/2 for every t, with `xi(s) = (1/2) s (s-1) pi^(-s/2) Gamma(s/2) zeta(s)`.
+A Lean proof of RH was announced in November 2026 and has been machine-checked;
+the harness still labels the assumption as conditional, and a run that uses
+it is not evidence about where the zeros are.
+
+What it does. `|zeta|` itself is not monotone right of the line, but `|xi|`
+is, and the gamma factor between `xi` and `zeta` grows by at most R(T) across
+one row of the strip: R = 1.9776 up to t = 96, 3.9545 up to 1536, 7.9090 up
+to 24576 and 8.4988 up to the top of the Q16.16 range (upper bounds from
+`formal/em_compositional/xi_lift_cert.py`, ball arithmetic in python-flint;
+run it with the project venv, exit status 0 when every bound holds; the bound
+on the gamma factor was derived for this harness, it is not from the
+literature). So for the column `s0 = 1/2 + SIGMA_EPS_RAW` steps:
+
+    |zeta(sigma + i t)| > |zeta(s0 + i t)| / R    for s0 < sigma < 1, t >= 10.
+
+If the result on `s0` is not below `2**ZETA_EPS_EXP`, no column right of it at
+that height is below `2**ZETA_EPS_EXP / R`, which is above
+`2**ZETA_XI_CLAIM_EPS_EXP` when `ZETA_EPS_EXP` is the lift above it. From
+`t = 10` up the run therefore checks only sigma at or below `s0` (with Assume 1,
+the band `[1/2, s0]`, of which only `s0` itself can fail), and a pass stands
+for `ap_small_implies_near_half` at `2**ZETA_XI_CLAIM_EPS_EXP` on every column
+right of `s0` at the heights of the box (with Assume 1, on the left half too,
+through the mirror point). The assertion JasperGold reports is the one at
+`2**ZETA_EPS_EXP`: always quote the claimed threshold with the result.
+`run.tcl` prints both at the start (`zeta: ZETA_ASSUME_XI_COLUMN ...`).
+
+What a failure means. A failure on `s0` is not a counterexample at the claimed
+threshold; that row is not decided and needs a run without the assumption.
+Next to a zero rho the column passes only if `|zeta'(rho)| * SIGMA_EPS_RAW *
+2^-16` is about `2**ZETA_EPS_EXP` or more, so the sigma tolerance has to grow
+with the lift. With one step of tolerance and `ZETA_EPS_EXP=-12` the column
+`0x00008001` fails at the first zero: exact `|zeta|` there is below `2^-12` on
+40 rows, down to 0.05 * `2^-12`. An example that can pass there (minimum
+3.17 * `2^-12` on its column, python-flint), for a claim at `2^-16` over the
+whole height range:
+
+    ZETA_ASSUME_SYMMETRY=1 ZETA_ASSUME_XI_COLUMN=1 ZETA_XI_CLAIM_EPS_EXP=-16
+    ZETA_EPS_EXP=-12 ZETA_EPS_FROM_RE_ONEHALF_EXP=-10
+
+(column `0x00008040`, 65 columns kept per row from `t = 10` up instead of
+32,768 with Assume 1 alone). Zeros with a small `|zeta'|` still fail on the
+column.
+
+What it does not check. Zero locations right of `s0` (they come from RH); the
+other assertions (`ap_flags_clear`, `ap_result_normalized`,
+`ap_result_has_request`, `ap_matches_golden`) on the requests it removes;
+and anything below `t = 10`, which is checked in full. The argument is for
+exact zeta. With an RTL error of at most e on both results it needs
+`e <= 2**ZETA_XI_CLAIM_EPS_EXP * (2^L / R - 1) / (1 + 1/R)`: 0.75%, 0.92% and
+1.02% of `2**ZETA_XI_CLAIM_EPS_EXP` at the cutoffs t = 96, 1536 and 24576 (R is
+within 1.2% of the power of two there), 79% with a lift of 4 at the top. No
+RTL error bound over the box is established here.
+
+Guards. `run.tcl` and the harness refuse: another mode (sign box, symbolic
+box, certificate, RH path); a missing `ZETA_XI_CLAIM_EPS_EXP` or
+`ZETA_EPS_FROM_RE_ONEHALF_EXP` (whose default follows the raised
+`ZETA_EPS_EXP` and would move the column); a tolerance of one half or more;
+a lift below the table above; and a box that reaches `t >= 10`, does not hold
+the column, and there loses requests that could fail: columns right of the
+column, or (with Assume 1) columns left of the line beyond the tolerance.
+Requests Assume 1 removes inside the tolerance cannot fail, so a box that
+loses only those is accepted.
+
+Checked so far: `scripts/formal_lint.sh` (two cases, Verilator and slang),
+the guard cases above in both tools, and the `run.tcl` checks in `tclsh`. Not
+run in JasperGold.
 
 ## RH path
 

@@ -51,8 +51,13 @@
 `ifndef ZETA_EPS_EXP
   `define ZETA_EPS_EXP (-16)
 `endif
+// ZETA_SIGMA_TOLERANCE_DEFAULTED tells a sigma tolerance that follows
+// ZETA_EPS_EXP from one that was given (ZETA_ASSUME_XI_COLUMN needs the latter).
 `ifndef ZETA_EPS_FROM_RE_ONEHALF_EXP
   `define ZETA_EPS_FROM_RE_ONEHALF_EXP EPS_EXP
+  `define ZETA_SIGMA_TOLERANCE_DEFAULTED 1
+`else
+  `define ZETA_SIGMA_TOLERANCE_DEFAULTED 0
 `endif
 `ifndef ZETA_SIGN_BOX
   `define ZETA_SIGN_BOX 0
@@ -95,6 +100,19 @@
 // rests on. Point and window runs only.
 `ifndef ZETA_ASSUME_SYMMETRY
   `define ZETA_ASSUME_SYMMETRY 0
+`endif
+// ZETA_ASSUME_XI_COLUMN=1 adds a_xi_monotone_column: from t = 10 up, requests
+// are confined to sigma <= 1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP, the first
+// column right of the sigma tolerance. Conditional on RH: see the assumption.
+// ZETA_XI_CLAIM_EPS_EXP is the output threshold the run stands for on the
+// columns it leaves out; ZETA_EPS_EXP must be above it by the lift the
+// assumption states, and ZETA_EPS_FROM_RE_ONEHALF_EXP must be given (its
+// default follows ZETA_EPS_EXP). Point and window runs only.
+`ifndef ZETA_ASSUME_XI_COLUMN
+  `define ZETA_ASSUME_XI_COLUMN 0
+`endif
+`ifndef ZETA_XI_CLAIM_EPS_EXP
+  `define ZETA_XI_CLAIM_EPS_EXP EPS_EXP
 `endif
 // ZETA_CEX_WITNESS=1 adds two registers holding the request of the transaction
 // in flight (cex_witness.sigma, cex_witness.t), for the counterexample loop of
@@ -186,6 +204,8 @@ module zeta_em_e2e #(
     parameter logic [86:0] CERT_RTL_HI = `ZETA_CERT_RTL_HI,
     parameter logic [86:0] CERT_ERROR = `ZETA_CERT_ERROR,
     parameter bit ASSUME_SYMMETRY = `ZETA_ASSUME_SYMMETRY,
+    parameter bit ASSUME_XI_COLUMN = `ZETA_ASSUME_XI_COLUMN,
+    parameter int XI_CLAIM_EPS_EXP = `ZETA_XI_CLAIM_EPS_EXP,
     parameter bit CEX_WITNESS = `ZETA_CEX_WITNESS,
     parameter bit RH_PATH = `ZETA_RH_PATH,
     parameter bit PATH_ORACLE = `ZETA_HAS_PATH_ORACLE,
@@ -359,6 +379,76 @@ module zeta_em_e2e #(
     end
     a_symmetry_functional_equation: assume property (@(posedge clk) disable iff (!rst_n)
         accepted |-> sigma_input >= SIGMA_HALF || t_input < SYMMETRY_T_MIN);
+  end
+
+  // Assume 2, horizontal monotonicity of xi. CONDITIONAL ON RH.
+  // xi(s) = G(s) zeta(s), G(s) = (1/2) s (s-1) pi^(-s/2) Gamma(s/2). Sondow and
+  // Dumitrescu (Period. Math. Hungar. 60 (2010) 37-40, Corollary 1): RH holds
+  // if and only if |xi(sigma + i*t)| is strictly increasing in sigma on
+  // sigma > 1/2, for every t. The gamma factor grows by at most R(T) between
+  // two points of one height in [1/2, 1], 10 <= t <= T:
+  //   R = 1.9776 (T = 96), 3.9545 (1536), 7.9090 (24576), 8.4988 (32768),
+  // upper bounds in ball arithmetic by formal/em_compositional/xi_lift_cert.py
+  // (Arb, 128-bit; the bound on the gamma factor was derived for this harness,
+  // it is not a literature statement). So for 1/2 < s0 < sigma < 1, t >= 10:
+  //   |zeta(sigma + i*t)| > |zeta(s0 + i*t)| / R(T_HI).
+  // s0 is the first column right of the sigma tolerance, 1/2 + SIGMA_EPS_RAW
+  // steps. If |zeta(s0 + i*t)| >= 2^EPS_EXP, every column right of s0 at that
+  // height has |zeta| > 2^EPS_EXP / R > 2^XI_CLAIM_EPS_EXP, because EPS_EXP is
+  // XI_LIFT_MIN or more above XI_CLAIM_EPS_EXP and R < 2^XI_LIFT_MIN.
+  // With this assumption ap_small_implies_near_half is checked, from t = 10
+  // up, on sigma <= s0 only (with Assume 1, on [1/2, s0]), at 2^EPS_EXP. A
+  // pass then stands for the property at 2^XI_CLAIM_EPS_EXP, not at
+  // 2^EPS_EXP, on every column right of s0 at the heights of the box (with
+  // Assume 1 also on every column left of the line, through the mirror).
+  // A failure on s0 does not imply one at the claimed threshold: that row is
+  // not decided and needs a run without this assumption. Next to a zero rho
+  // the column can pass only if |zeta'(rho)| * SIGMA_EPS_RAW * 2^-16 is about
+  // 2^EPS_EXP or more, so the sigma tolerance has to grow with the lift.
+  // What this does not check: zero locations right of s0 (they are taken
+  // from RH, which the property is the RTL form of), and the other assertions
+  // on the requests it removes. The argument is for exact zeta. With an RTL
+  // error of at most e on both results it needs
+  //   e <= 2^XI_CLAIM_EPS_EXP * (2^L / R - 1) / (1 + 1/R),
+  // 0.75%, 0.92% and 1.02% of 2^XI_CLAIM_EPS_EXP at the cutoffs t = 96, 1536
+  // and 24576 (R is within 1.2% of 2^L there) and 79% with L = 4 at the top.
+  // No RTL error bound over the box is established here.
+  if (ASSUME_XI_COLUMN) begin : xi_column
+    localparam logic [31:0] XI_T_MIN = 32'h000a_0000;
+    localparam logic [32:0] XI_SIGMA_MAX = {1'b0, SIGMA_HALF} + SIGMA_EPS_RAW;
+    // Smallest L with R(T_HI) < 2^L, from the bounds above.
+    localparam int XI_LIFT_MIN = (T_HI <= 32'h0060_0000) ? 1 :
+                                 (T_HI <= 32'h0600_0000) ? 2 :
+                                 (T_HI <= 32'h6000_0000) ? 3 : 4;
+    // What the two assumptions take out of this box from t = 10 up, and
+    // whether the box holds the column the removed requests are reduced to.
+    localparam bit XI_PRUNES_RIGHT = {1'b0, SIGMA_HI} > XI_SIGMA_MAX;
+    localparam bit XI_PRUNES_LEFT = ASSUME_SYMMETRY &&
+        {2'b0, SIGMA_LO} + {1'b0, SIGMA_EPS_RAW} <= {2'b0, SIGMA_HALF};
+    localparam bit XI_HAS_COLUMN = {1'b0, SIGMA_LO} <= XI_SIGMA_MAX &&
+                                   XI_SIGMA_MAX <= {1'b0, SIGMA_HI};
+    if (BOX_MODE || CERTIFY_OFFLINE || RH_PATH) begin : xi_misuse
+      $error("ZETA_ASSUME_XI_COLUMN applies to point and window runs only");
+    end
+    if (`ZETA_SIGMA_TOLERANCE_DEFAULTED) begin : xi_tolerance_defaulted
+      $error("ZETA_ASSUME_XI_COLUMN needs ZETA_EPS_FROM_RE_ONEHALF_EXP given: its default follows the raised ZETA_EPS_EXP and moves the column");
+    end
+    if (SIGMA_EPS_RAW > 33'h0_0000_7fff) begin : xi_no_column
+      $error("ZETA_ASSUME_XI_COLUMN needs a sigma tolerance below one half: the column 1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP is outside the strip");
+    end
+    if (longint'(EPS_EXP) - longint'(XI_CLAIM_EPS_EXP) < longint'(XI_LIFT_MIN)) begin : xi_lift
+      $error("ZETA_ASSUME_XI_COLUMN needs ZETA_EPS_EXP >= ZETA_XI_CLAIM_EPS_EXP + %0d for heights up to ZETA_T_HI (4 covers every legal height)",
+             XI_LIFT_MIN);
+    end
+    if (T_HI >= XI_T_MIN && (XI_PRUNES_RIGHT || XI_PRUNES_LEFT) && !XI_HAS_COLUMN) begin : xi_column_absent
+      $error("ZETA_ASSUME_XI_COLUMN: from t = 10 up the assumptions remove requests of this box, and the box does not hold the column 1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP they are reduced to");
+    end
+    a_xi_monotone_column: assume property (@(posedge clk) disable iff (!rst_n)
+        accepted |-> {1'b0, sigma_input} <= XI_SIGMA_MAX || t_input < XI_T_MIN);
+    if (T_HI >= XI_T_MIN && XI_HAS_COLUMN) begin : xi_column_present
+      cp_xi_column_request: cover property (@(posedge clk) disable iff (!rst_n)
+          accepted && t_input >= XI_T_MIN && {1'b0, sigma_input} == XI_SIGMA_MAX);
+    end
   end
 
   // The request behind the result in flight. They change with the accepted

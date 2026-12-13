@@ -121,6 +121,14 @@ check "e2e off-line certificate M=2" zeta_em_e2e -DZETA_CERTIFY_OFFLINE=1 -DZETA
     "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
 check "e2e symmetry assume" zeta_em_e2e -DZETA_ASSUME_SYMMETRY=1 \
     "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+# Assume 2 on the whole box (lift 4) and on a window below t = 96 (lift 1).
+check "e2e xi column assume" zeta_em_e2e -DZETA_ASSUME_SYMMETRY=1 -DZETA_ASSUME_XI_COLUMN=1 \
+    -DZETA_XI_CLAIM_EPS_EXP=-16 -DZETA_EPS_EXP=-12 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-10 \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
+check "e2e xi column window" zeta_em_e2e -DZETA_ASSUME_XI_COLUMN=1 \
+    "-DZETA_T_LO=32'h00000000" "-DZETA_T_HI=32'h00600000" \
+    -DZETA_XI_CLAIM_EPS_EXP=-16 -DZETA_EPS_EXP=-15 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-10 \
+    "${rtl[@]}" $mag $comp/e2e/zeta_em_e2e.sv
 # A point job of a path plan: words made at M = 2 (ZETA_EXPECT_EM_M).
 check "e2e point M=2 golden" zeta_em_e2e "-DZETA_SIGMA_LO=32'h00008001" "-DZETA_SIGMA_HI=32'h00008001" \
     "-DZETA_T_LO=32'h000e227d" "-DZETA_T_HI=32'h000e227d" -DZETA_EPS_EXP=-14 -DZETA_EPS_FROM_RE_ONEHALF_EXP=-16 \

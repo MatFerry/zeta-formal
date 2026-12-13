@@ -295,6 +295,8 @@ apply {{zeta_root} {
             ZETA_CEX_LOOP $cex_max \
             ZETA_CEX_SKIP_RADIUS 0 \
             ZETA_ASSUME_SYMMETRY 0 \
+            ZETA_ASSUME_XI_COLUMN 0 \
+            ZETA_XI_CLAIM_EPS_EXP {} \
             ZETA_ASSUME_MUL 0 \
             ZETA_RESET_ZERO 0 \
             ZETA_EM_M $em_m \
@@ -342,6 +344,9 @@ apply {{zeta_root} {
         ZETA_CEX_LOOP {} \
         ZETA_CEX_SKIP_RADIUS {} \
         ZETA_CEX_FILE {} \
+        ZETA_ASSUME_SYMMETRY 0 \
+        ZETA_ASSUME_XI_COLUMN 0 \
+        ZETA_XI_CLAIM_EPS_EXP {} \
         ZETA_EXPECT_EM_M {} \
         ZETA_BOX_EXPECT_RE {} \
         ZETA_BOX_EXPECT_IM {}]

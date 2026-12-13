@@ -83,6 +83,8 @@ apply {{zeta_root} {
         ZETA_EPS_EXP $eps_exp \
         ZETA_EPS_FROM_RE_ONEHALF_EXP $eps1_exp \
         ZETA_ASSUME_SYMMETRY $symmetry \
+        ZETA_ASSUME_XI_COLUMN 0 \
+        ZETA_XI_CLAIM_EPS_EXP {} \
         ZETA_CERTIFY_OFFLINE 0 \
         ZETA_SIGN_BOX 0 \
         ZETA_SYMBOLIC_BOX 0 \

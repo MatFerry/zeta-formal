@@ -191,6 +191,9 @@ def read_cex_list(path: Path, s: dict, rom: str) -> tuple[list[tuple[int, int]],
     if found is None:
         raise PlanError(f"{path}: no settings line; is it a list written by run.tcl's loop?")
     wrong = {key: (found.get(key), value) for key, value in want.items() if found.get(key) != value}
+    # Keys the plan does not know (xi_column=1 and claim_eps_exp under the xi
+    # column assumption) mean a proof that left part of the box unchecked.
+    wrong.update({key: (have, None) for key, have in found.items() if key not in want})
     if wrong:
         detail = ", ".join(f"{key}: list {have!r}, plan {need!r}" for key, (have, need) in wrong.items())
         raise PlanError(f"{path} was made with other settings ({detail})")

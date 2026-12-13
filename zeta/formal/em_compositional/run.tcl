@@ -267,6 +267,28 @@ switch -- $kind {
             }
             lappend defines +define+ZETA_ASSUME_SYMMETRY=1
         }
+        # ZETA_ASSUME_XI_COLUMN=1: the monotonicity of |xi| right of the line
+        # (conditional on RH), sigma <= 1/2 + tolerance from t = 10 up. The run
+        # is made at ZETA_EPS_EXP and stands for ZETA_XI_CLAIM_EPS_EXP on the
+        # columns it leaves out; the harness checks the lift. The sigma
+        # tolerance must be given, or it follows the raised ZETA_EPS_EXP.
+        set assume_xi [zeta_int_env ZETA_ASSUME_XI_COLUMN 0]
+        if {$assume_xi ni {0 1}} {
+            error "ZETA_ASSUME_XI_COLUMN must be 0 or 1, got '$assume_xi'"
+        }
+        set xi_claim_exp ""
+        if {$assume_xi} {
+            if {$sign_box + $symbolic_box + $certify_offline + $rh_path > 0} {
+                error "ZETA_ASSUME_XI_COLUMN applies to point and window runs only"
+            }
+            if {[zeta_env ZETA_XI_CLAIM_EPS_EXP ""] eq "" || [zeta_env ZETA_EPS_FROM_RE_ONEHALF_EXP ""] eq ""} {
+                error "ZETA_ASSUME_XI_COLUMN needs ZETA_XI_CLAIM_EPS_EXP (the threshold the run stands for) and ZETA_EPS_FROM_RE_ONEHALF_EXP (the sigma tolerance) set"
+            }
+            set xi_claim_exp [zeta_int_env ZETA_XI_CLAIM_EPS_EXP 0]
+            lappend defines +define+ZETA_ASSUME_XI_COLUMN=1 "+define+ZETA_XI_CLAIM_EPS_EXP=$xi_claim_exp"
+        } elseif {[zeta_env ZETA_XI_CLAIM_EPS_EXP ""] ne ""} {
+            error "ZETA_XI_CLAIM_EPS_EXP needs ZETA_ASSUME_XI_COLUMN=1"
+        }
         # ZETA_CEX_LOOP=<n>: collect up to n counterexamples of
         # ap_small_implies_near_half, excluding each one found and proving
         # again (the "counterexample enumeration" block further down).
@@ -319,6 +341,26 @@ switch -- $kind {
             }
             if {$assume_symmetry && $sigma_hi < 32768 && $t_lo >= 655360} {
                 error "ZETA_ASSUME_SYMMETRY excludes the whole input box: it lies left of the line at t >= 10"
+            }
+            if {$assume_xi} {
+                # The same checks as the harness, before elaboration, and the
+                # claim printed once so that it can be read next to the result.
+                set xi_tolerance [expr {$eps1_exp <= -16 ? 1 : $eps1_exp >= 16 ? (1 << 32) : (1 << ($eps1_exp + 16))}]
+                set xi_column [expr {32768 + $xi_tolerance}]
+                set xi_lift [expr {$t_hi <= 0x00600000 ? 1 : $t_hi <= 0x06000000 ? 2 : $t_hi <= 0x60000000 ? 3 : 4}]
+                if {$xi_tolerance > 0x7fff} {
+                    error "ZETA_ASSUME_XI_COLUMN needs a sigma tolerance below one half"
+                }
+                if {$eps_exp - $xi_claim_exp < $xi_lift} {
+                    error "ZETA_ASSUME_XI_COLUMN needs ZETA_EPS_EXP >= ZETA_XI_CLAIM_EPS_EXP + $xi_lift for heights up to ZETA_T_HI"
+                }
+                set xi_prunes [expr {$sigma_hi > $xi_column ||
+                                     ($assume_symmetry && $sigma_lo + $xi_tolerance <= 32768)}]
+                if {$t_hi >= 655360 && $xi_prunes && !($sigma_lo <= $xi_column && $xi_column <= $sigma_hi)} {
+                    error [format "ZETA_ASSUME_XI_COLUMN: the box does not hold the column 0x%08x that the removed requests are reduced to" $xi_column]
+                }
+                puts [format "zeta: ZETA_ASSUME_XI_COLUMN (conditional on RH): checked at 2^%d on sigma_raw <= 0x%08x from t = 10 up; stands for 2^%d with a sigma tolerance of %d steps" \
+                    $eps_exp $xi_column $xi_claim_exp $xi_tolerance]
             }
             if {$rh_path && ($sigma_hi > 65534 || $eps_exp > -10)} {
                 error "ZETA_RH_PATH needs ZETA_SIGMA_HI <= 32'h0000fffe (the probe is one step right) and ZETA_EPS_EXP <= -10"
@@ -760,7 +802,11 @@ proc zeta_property_field {property field} {
 # What that last status means. "proven": no trace that avoids the listed
 # points (with a radius, their squares) fails the property, on the part of the
 # box the assumptions allow (with ZETA_ASSUME_SYMMETRY the left half from
-# t = 10 up is not checked). "cex": the loop stopped early and counterexamples
+# t = 10 up is not checked; with ZETA_ASSUME_XI_COLUMN the columns right of
+# 1/2 + tolerance from t = 10 up are not checked, and the run stands for the
+# property at 2^ZETA_XI_CLAIM_EPS_EXP there, except on every row where an
+# exclusion covers the column: the rows of the listed points, and with a
+# radius every row within it, are not decided). "cex": the loop stopped early and counterexamples
 # remain. "ar_cex": a trace on an abstraction was reported and not read.
 # Unprocessed, processing, error or no answer: nothing is known. Anything else
 # (undetermined): no further one was found within the bound or time reached.
@@ -918,10 +964,10 @@ proc zeta_cex_target {} {
 }
 
 # Why a point cannot be a counterexample of this run; "" if it can. The
-# limits are {sigma_lo sigma_hi t_lo t_hi eps1_exp assume_symmetry}, passed in
-# because run.tcl may be sourced inside a procedure (run_rh.tcl does).
+# limits are {sigma_lo sigma_hi t_lo t_hi eps1_exp assume_symmetry assume_xi},
+# passed in because run.tcl may be sourced inside a procedure (run_rh.tcl does).
 proc zeta_cex_reject {sigma t limits} {
-    lassign $limits sigma_lo sigma_hi t_lo t_hi eps1_exp assume_symmetry
+    lassign $limits sigma_lo sigma_hi t_lo t_hi eps1_exp assume_symmetry assume_xi
     if {$sigma < $sigma_lo || $sigma > $sigma_hi || $t < $t_lo || $t > $t_hi} {
         return "outside the input box"
     }
@@ -931,6 +977,9 @@ proc zeta_cex_reject {sigma t limits} {
     }
     if {$assume_symmetry && $sigma < 32768 && $t >= 655360} {
         return "ruled out by the symmetry assumption"
+    }
+    if {$assume_xi && $sigma > 32768 + $tolerance && $t >= 655360} {
+        return "ruled out by the xi column assumption"
     }
     return ""
 }
@@ -985,7 +1034,11 @@ if {!$cex_loop} {
         "# settings: eps_exp=%d eps1_exp=%d symmetry=%d em_m=%d radius=%d sigma=0x%08x..0x%08x t=0x%08x..0x%08x rom=%s assume_mul=%d reset_zero=%d" \
         $eps_exp $eps1_exp $assume_symmetry $em_m $cex_radius $sigma_lo $sigma_hi $t_lo $t_hi \
         $cex_rom $assume_mul [zeta_int_env ZETA_RESET_ZERO 0]]
-    set cex_limits [list $sigma_lo $sigma_hi $t_lo $t_hi $eps1_exp $assume_symmetry]
+    # Only under the xi column assumption, so that older lists stay valid.
+    if {$assume_xi} {
+        append cex_settings [format " xi_column=1 claim_eps_exp=%d" $xi_claim_exp]
+    }
+    set cex_limits [list $sigma_lo $sigma_hi $t_lo $t_hi $eps1_exp $assume_symmetry $assume_xi]
     set cex_seen [dict create]
     set cex_loaded {}
     set cex_text ""
