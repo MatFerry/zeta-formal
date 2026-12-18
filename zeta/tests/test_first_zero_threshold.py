@@ -118,3 +118,20 @@ def test_final_requires_unexcluded_progress_and_exact_list(
     points, header, digest = plan.read_cex_list(cex, box, "abc")
     with pytest.raises(plan.PlanError, match="list digest mismatch"):
         plan.read_final(final, header, len(points), True, digest)
+
+
+def test_adaptive_cover_requires_both_children(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("flint")
+    monkeypatch.syspath_prepend(str(FORMAL))
+    band = importlib.import_module("adaptive_band")
+    with pytest.raises(ValueError, match="unresolved"):
+        band.check_tree(limit=0)
+    leaves, bound = band.check_tree()
+    assert bound > 0 and len(leaves) > 1
+    sva = band.render_sva(leaves)
+    assert sva.count("assign hit[") == len(leaves)
+    assert "ap_no_gap:" in sva and "ap_no_overlap:" in sva
+    with pytest.raises(ValueError, match="uncovered"):
+        band.render_sva(leaves[1:])
+    with pytest.raises(ValueError, match="overlap"):
+        band.render_sva([*leaves, leaves[0]])

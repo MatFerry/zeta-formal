@@ -846,13 +846,55 @@ cd formal/em_compositional/lean_hardy
 lake build LocalBox
 ```
 
-A useful next JasperGold target is the controller for an adaptive partition.
-Every parent must either have a valid exclusion or uniqueness certificate,
-split into children covering the parent, or stay explicitly unresolved.
-Check that a timeout, missing certificate, overflow or unclassified child
-cannot turn into a successful parent. Lean supplies the rule for each leaf.
-The solver's role is to catch gaps in the finite decisions. The simple
-uniform split above already has its coverage proof in Lean.
+## Decision paths from height 14 to 15
+
+[adaptive_band.py](adaptive_band.py) starts with the entire closed rectangle
+`[0,1] × [14,15]`. Arb evaluates an enclosure of `Re ζ′` on a rectangle.
+
+- If its lower bound is positive, keep this rectangle as a leaf.
+- Otherwise bisect the longer dimension, splitting sigma first on a tie.
+  Both halves have to succeed. A depth limit of 18 leaves an unresolved
+  rectangle as an error and stops the run.
+
+This produced 7,805 positive leaves with python-flint 0.9.0 at 128 bits.
+The smallest lower bound was about 0.0001178. A separate integer check
+verifies the partition. The tests also drop a leaf, duplicate a leaf and
+force the depth limit to ensure each failure is detected.
+
+**Lean.** `Zeta.PositiveCover.positive` proves by induction that a successful
+tree gives a pointwise lower bound on every real point, including split
+boundaries. `Zeta.zero_on_line_of_positive_cover` proves that every zero with
+`0 < σ < 1` and `14 ≤ t ≤ 15` has `σ = 1/2` given such a cover. The
+concrete tree and its analytic leaf checks are external to Lean.
+
+**JasperGold.** The SVA generator translates each dyadic rectangle into a
+match on the high bits of two independent 9-bit indices. One index pair
+identifies a whole elementary rectangle of width and height 1/512. The
+closed rectangles share their boundaries. `ap_no_gap` checks that every
+one of the 262,144 elementary rectangles has a match. `ap_no_overlap`
+checks that at most one leaf owns its interior. `cp_first` and `cp_last`
+exercise the outer leaves. There are no assumptions on the two indices.
+This job checks the geometry of the generated file. It cannot certify
+the derivative, the generator itself or the Euler–Maclaurin RTL.
+
+Generate the file from the inner `zeta/` directory on a machine with Arb.
+
+```tcsh
+uv run --extra arb python formal/em_compositional/adaptive_band.py --write-sva
+```
+
+On the Jasper host only `run_band_cover.tcl` and
+`sim_build/zeta_compositional/band_cover.sv` are needed. Keep this relative
+layout and use the file from a successful generation. The launcher clears
+the current design. In a JasperGold GUI session started in `zeta/`, enter
+
+```tcl
+source run_band_cover.tcl
+```
+
+Verilator exercised the generated assertions at all 262,144 index pairs.
+Slang also elaborated the file. A Tcl test used stand-ins for the GUI
+commands. JasperGold results remain open.
 
 ## The M=2 threshold regression
 

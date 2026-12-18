@@ -53,7 +53,9 @@ contain the tables.
 
 The [continuous first-zero band](formal/em_compositional/README.md#a-continuous-band-near-the-first-zero)
 uses Lean for a conditional uniqueness theorem and Arb for the numerical
-hypotheses. The [threshold regression](formal/em_compositional/README.md#the-m2-threshold-regression)
+hypotheses. The [adaptive partition](formal/em_compositional/README.md#decision-paths-from-height-14-to-15)
+extends the search to `14 ≤ t ≤ 15` and generates a standalone JasperGold
+check of the decision paths. The [threshold regression](formal/em_compositional/README.md#the-m2-threshold-regression)
 compares M=2, 3 and 50 at the small value missed by M=2.
 The parts that need no JasperGold licence run from the repository root:
 

@@ -177,6 +177,46 @@ theorem first_zero_band_existsUnique
 
 end Band
 
+/-- A bisection certifies a closed rectangle only when both children are covered.
+Each leaf requires a derivative bound on its entire rectangle. -/
+inductive PositiveCover : ℝ → ℝ → ℝ → ℝ → Prop where
+  | leaf {a b c d : ℝ} (h : ∀ t ∈ Set.Icc c d, ∀ x ∈ Set.Icc a b,
+      0 < (deriv riemannZeta ((x : ℂ) + t * I)).re) : PositiveCover a b c d
+  | splitSigma {a b c d : ℝ} :
+      PositiveCover a ((a + b) / 2) c d → PositiveCover ((a + b) / 2) b c d →
+      PositiveCover a b c d
+  | splitT {a b c d : ℝ} :
+      PositiveCover a b c ((c + d) / 2) → PositiveCover a b ((c + d) / 2) d →
+      PositiveCover a b c d
+
+/-- Every point, including a point on a split, inherits a leaf bound. -/
+theorem PositiveCover.positive {a b c d : ℝ} (cover : PositiveCover a b c d) :
+    ∀ t ∈ Set.Icc c d, ∀ x ∈ Set.Icc a b, 0 < (deriv riemannZeta ((x : ℂ) + t * I)).re := by
+  induction cover with
+  | leaf h => exact h
+  | @splitSigma a b c d _ _ left right =>
+    intro t ht x hx
+    rcases le_total x ((a + b) / 2) with h | h
+    · exact left t ht x ⟨hx.1, h⟩
+    · exact right t ht x ⟨h, hx.2⟩
+  | @splitT a b c d _ _ lower upper =>
+    intro t ht x hx
+    rcases le_total t ((c + d) / 2) with h | h
+    · exact lower t ⟨ht.1, h⟩ x hx
+    · exact upper t ⟨h, ht.2⟩ x hx
+
+/-- A positive cover rules out off-line zeros at every real height in [14, 15]. -/
+theorem zero_on_line_of_positive_cover (cover : PositiveCover 0 1 14 15) {x t : ℝ}
+    (hx : x ∈ Set.Ioo (0 : ℝ) 1) (ht : t ∈ Set.Icc (14 : ℝ) 15)
+    (hz : riemannZeta ((x : ℂ) + t * I) = 0) : x = 1 / 2 := by
+  -- The symmetric segment with left endpoint x(1-x) contains x.
+  have ha := mul_pos hx.1 (sub_pos.mpr hx.2)
+  refine zero_on_line_of_re_deriv_pos (a := x * (1 - x))
+    ⟨ha, by nlinarith [sq_nonneg (2 * x - 1)]⟩ ?_
+    ⟨by nlinarith [sq_nonneg x], by nlinarith [sq_nonneg (1 - x)]⟩ hz
+  intro y hy
+  exact cover.positive t ht y ⟨ha.le.trans hy.1, by linarith [hy.2]⟩
+
 end Zeta
 
 /-- info: 'Zeta.first_zero_box' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -194,3 +234,11 @@ end Zeta
 /-- info: 'Zeta.first_zero_band_existsUnique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Zeta.first_zero_band_existsUnique
+
+/-- info: 'Zeta.PositiveCover.positive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Zeta.PositiveCover.positive
+
+/-- info: 'Zeta.zero_on_line_of_positive_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Zeta.zero_on_line_of_positive_cover
