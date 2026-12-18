@@ -52,19 +52,20 @@
 # more; at a zero with a smaller slope the set is wider than the box and a
 # passing run says nothing about the part outside.
 #
-# em_m is ZETA_EM_M. 2 was checked against 50 at the first zero only; use 50
-# elsewhere. A request takes 98 + 55*N + 130*M cycles (2,668 here), so a path
+# em_m is ZETA_EM_M. The archived M=2 sweep misses a small value at
+# 0x8005 / 0xe227e. M=3 and 50 agree with Arb on this box. Use 50 elsewhere. A request takes 98 + 55*N + 130*M cycles (2,668 here), so a path
 # with path_steps = 1 is about 8,000 cycles deep from reset.
 #
 # stage selects what runs:
 #   full  the path above in one proof, start free in the box (the first farm
-#         run of 2026-12-07 covered every cover but left every path assertion
-#         undetermined after two hours: three transactions from reset);
+#         run of 2026-12-07 reached four of the six path covers and left
+#         every path assertion undetermined after two hours);
 #   cex   stage 1 of the split proof: the same box as a window run (no path)
 #         with the counterexample loop of run.tcl on ap_small_implies_near_half
 #         (cex_max new ones per run; sourcing again continues the list). It
 #         writes <results>/rh_path_<...>_cex.cex.tsv and, with the last status
-#         of the assertion (proven: the list is complete), .final.tsv;
+#         of the assertion, .final.tsv. The planner requires a successful
+#         final proof, request progress before exclusions and the list digest.
 #   plan  stages 2 and 3: runs the manifest in
 #         formal/em_compositional/rh_path/t<t_cand>_r<radius_exp>_s<path_steps>_m<em_m>/
 #         with run_suite.tcl: one job per point the walks request (the RTL
@@ -90,15 +91,14 @@
 #                    each (1/<jobs>, then 2/<jobs>, ...), each starting when
 #                    the one before has ended, into
 #                    sim_build/zeta_compositional/rh_path_<name>/shard<k>of<n>/.
-#                    A finished shard gets a suite_done file; sourcing again
-#                    skips those and restarts the first unfinished one (its
-#                    partial directory is renamed *.aborted-<time>), so a
+#                    A finished shard gets a suite_done file. Resume reuses it
+#                    only if its shard number and suite.sha256 match. Stale or
+#                    partial directories are renamed *.aborted-<time>, so a
 #                    lost session resumes where it stopped. plan_from starts
 #                    at a later shard. progress.tsv in the same directory
 #                    lists each shard's job, start, end and outcome. A
-#                    shard with suite_done is never rerun, also when its
-#                    proofs stopped at the time limit: delete that file (or
-#                    the directory) to run it again. While a session runs
+#                    finished shard may still have open properties. Delete
+#                    suite_done to retry it with the same settings. While a session runs
 #                    the plan, the file running there names its host and
 #                    pid, and another session refuses to start until that
 #                    process has ended (on another host: delete the file).
@@ -112,7 +112,9 @@
 #         one job per start of the plan proving that the RTL component lies
 #         in an Arb certificate window that excludes zero, so zeta is not
 #         zero at that counterexample (rh_cert_plan.py; it reads the plan's
-#         starts and words and needs python-flint where it runs). plan_shard,
+#         starts and words and needs python-flint where it generates them).
+#         Before launch, the archived certificates and snapshots are checked
+#         with ZETA_PYTHON (default python3), without recomputing Arb. plan_shard,
 #         plan_from and plan_time_limit work as for plan; results go to
 #         sim_build/zeta_compositional/rh_certs_<name>/ with each.
 #         plan_reset_zero 1 starts the jobs of a --word-proof reset
@@ -129,6 +131,9 @@ apply {{zeta_root} {
     set plan_from 1
     set plan_time_limit {}
     set plan_reset_zero 0
+    # Keep a previous GUI experiment from weakening the proof or its ROM checks.
+    set proof_settings [list ZETA_ASSUME_MUL 0 ZETA_ELABORATE_OPTIONS {} \
+        ZETA_ROM_BIND 1 ZETA_ROM_BIND_NO_MD5 0 ZETA_ROM_BIND_NO_VALUE_CHECK 0]
     if {$stage ni {full cex plan certs}} {
         error "stage must be full, cex, plan or certs, got '$stage'"
     }
@@ -163,10 +168,25 @@ apply {{zeta_root} {
         if {$plan_time_limit ne "" && ![regexp {^[1-9][0-9]*[smh]?$} $plan_time_limit]} {
             error "plan_time_limit must be {} or a time such as 90m or 4h, got '$plan_time_limit'"
         }
+        set python python3
+        if {[info exists ::env(ZETA_PYTHON)] && $::env(ZETA_PYTHON) ne ""} {
+            set python $::env(ZETA_PYTHON)
+        }
+        set comp [file join $zeta_root formal em_compositional]
+        if {$stage eq "certs"} {
+            puts [exec $python [file join $comp rh_cert_plan.py] check --dir $plan_dir 2>@1]
+        }
+        set plan_limit [expr {$plan_time_limit eq "" ? "none" : $plan_time_limit}]
         # Each run: shard, results directory ({} = run_suite.tcl's choice).
         set plan_runs [list $plan_shard {}]
         set plan_root {}
         if {$plan_shard eq "each"} {
+            # Use exactly the settings given to run_suite.tcl below. The digest
+            # covers the complete suite so jobs from two plans cannot be mixed.
+            set identity_env {}
+            foreach {key value} $proof_settings { lappend identity_env $key=$value }
+            set plan_id [exec env {*}$identity_env ZETA_RESET_ZERO=$plan_reset_zero \
+                ZETA_PROVE_TIME_LIMIT=$plan_limit $python [file join $comp suite_identity.py] $plan_dir 2>@1]
             set plan_jobs {}
             set in [open [file join $plan_dir jobs.tsv] r]
             while {[gets $in line] >= 0} {
@@ -201,8 +221,9 @@ apply {{zeta_root} {
                 if {$owner_alive} {
                     error "Another session (host $owner_host, pid $owner_pid) may still be running this plan. Source again once it has ended, or delete $owner_file if it has."
                 }
+                file delete $owner_file
             }
-            set out [open $owner_file w]
+            set out [open $owner_file {WRONLY CREAT EXCL}]
             puts $out "[info hostname] [pid]"
             close $out
             puts "zeta rh_path: $n job(s), shards $plan_from to $n one after another, results in $plan_root"
@@ -213,14 +234,24 @@ apply {{zeta_root} {
             if {$results ne ""} {
                 set k [lindex [split $shard /] 0]
                 set job [lindex $plan_jobs [expr {$k - 1}]]
-                if {[file exists [file join $results suite_done]]} {
+                set saved_id {}
+                set saved_shard {}
+                foreach {file key} {suite.sha256 saved_id shard.txt saved_shard} {
+                    if {[file isfile [file join $results $file]]} {
+                        set in [open [file join $results $file] r]
+                        set $key [string trim [read $in]]
+                        close $in
+                    }
+                }
+                if {[file isfile [file join $results suite_done]] &&
+                    $saved_id eq $plan_id && $saved_shard eq "$k $n"} {
                     puts "zeta rh_path: shard $shard ($job) finished before, skipped"
                     continue
                 }
                 if {[file exists $results]} {
-                    set aside $results.aborted-[clock seconds]
+                    set aside $results.aborted-[clock clicks]
                     file rename $results $aside
-                    puts "zeta rh_path: shard $shard did not finish before; its directory is now $aside"
+                    puts "zeta rh_path: stale or unfinished shard $shard archived in $aside"
                 }
                 set started [clock format [clock seconds] -format {%Y-%m-%d %H:%M:%S}]
                 puts "zeta rh_path: shard $shard ($job) starts $started"
@@ -228,13 +259,13 @@ apply {{zeta_root} {
             # The jobs pin the abstractions themselves; these keep a value left
             # in the session from reaching the suite, and run_suite.tcl's own
             # ZETA_RESULTS_DIR from outliving it.
-            set plan_env [list ZETA_MANIFEST_DIR $plan_dir ZETA_ASSUME_MUL 0 ZETA_RESET_ZERO $plan_reset_zero \
-                              ZETA_SNAPSHOT {} ZETA_ELABORATE_OPTIONS {} ZETA_SUITE_SHARD $shard]
+            set plan_env [list {*}$proof_settings ZETA_MANIFEST_DIR $plan_dir ZETA_RESET_ZERO $plan_reset_zero \
+                              ZETA_SNAPSHOT {} ZETA_SUITE_SHARD $shard]
             if {$results ne ""} {
-                lappend plan_env ZETA_RESULTS_DIR $results
+                lappend plan_env ZETA_RESULTS_DIR $results ZETA_SUITE_EXPECTED_ID $plan_id
             }
             # {} is no limit: run.tcl's none, so a value left in the session does not apply.
-            lappend plan_env ZETA_PROVE_TIME_LIMIT [expr {$plan_time_limit eq "" ? "none" : $plan_time_limit}]
+            lappend plan_env ZETA_PROVE_TIME_LIMIT $plan_limit
             set plan_saved {}
             foreach key [lsort -unique [list {*}[dict keys $plan_env] ZETA_RESULTS_DIR]] {
                 if {[info exists ::env($key)]} { dict set plan_saved $key $::env($key) }
@@ -297,8 +328,6 @@ apply {{zeta_root} {
             ZETA_ASSUME_SYMMETRY 0 \
             ZETA_ASSUME_XI_COLUMN 0 \
             ZETA_XI_CLAIM_EPS_EXP {} \
-            ZETA_ASSUME_MUL 0 \
-            ZETA_RESET_ZERO 0 \
             ZETA_EM_M $em_m \
             ZETA_EPS_EXP $eps_exp \
             ZETA_EPS_FROM_RE_ONEHALF_EXP -16 \
@@ -351,6 +380,9 @@ apply {{zeta_root} {
         ZETA_BOX_EXPECT_RE {} \
         ZETA_BOX_EXPECT_IM {}]
     }
+    lappend point_config {*}$proof_settings ZETA_RESET_ZERO 0 \
+        ZETA_CERT_COMPONENT {} ZETA_CERT_NEGATIVE {} ZETA_CERT_RTL_LO {} \
+        ZETA_CERT_RTL_HI {} ZETA_CERT_ERROR {}
     set point_saved {}
     foreach {key value} $point_config {
         if {[info exists ::env($key)]} {

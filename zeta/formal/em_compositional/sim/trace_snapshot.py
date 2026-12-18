@@ -74,7 +74,7 @@ class Vcd:
                         scope.pop()
                     elif words[0] == "$var":
                         ident, width, name = words[3], int(words[2]), words[4]
-                        self.vars[".".join(scope + [name])] = (ident, width)
+                        self.vars[".".join([*scope, name])] = (ident, width)
                     elif words[0] == "$enddefinitions":
                         in_header = False
                     continue
@@ -148,11 +148,14 @@ def check_bern(vcd: Vcd, root: str, clock: str, until: int, bern: list[int]) -> 
     bern_data must equal row bern_count of the file. Returns the number of
     handshakes.
     """
-    names = {name: vcd.ident(f"{root}.{name}") for name in
-             ("bern_valid", "bern_ready", "bern_data", "bern_count")}
+    names = {
+        name: vcd.ident(f"{root}.{name}")
+        for name in ("bern_valid", "bern_ready", "bern_data", "bern_count")
+    }
     wanted = set(names.values())
-    edges = [when for when, _ in vcd.rising_edges(vcd.ident(clock), names["bern_valid"])
-             if when <= until]
+    edges = [
+        when for when, _ in vcd.rising_edges(vcd.ident(clock), names["bern_valid"]) if when <= until
+    ]
     current: dict[str, str] = {}
     seen, position = 0, 0
     for edge in edges:
@@ -196,14 +199,22 @@ def read_rows(path: Path, width: int) -> list[int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("vcd", type=Path)
-    parser.add_argument("--before-result", type=int, required=True, metavar="D",
-                        help="clock edges between the snapshot and the first result")
+    parser.add_argument(
+        "--before-result",
+        type=int,
+        required=True,
+        metavar="D",
+        help="clock edges between the snapshot and the first result",
+    )
     parser.add_argument("--root", default="tb_point.dut", help="VCD scope of zeta_em_e2e")
     parser.add_argument("--clock", default="tb_point.clk")
     parser.add_argument("--state", type=Path, default=STATE)
-    parser.add_argument("--bern", type=Path, default=BERN,
-                        help="the bern.mem the simulation loaded (gen_tables.py)")
-    parser.add_argument("--out", type=Path, default=REPO / "sim_build/zeta_compositional/snapshot.sv")
+    parser.add_argument(
+        "--bern", type=Path, default=BERN, help="the bern.mem the simulation loaded (gen_tables.py)"
+    )
+    parser.add_argument(
+        "--out", type=Path, default=REPO / "sim_build/zeta_compositional/snapshot.sv"
+    )
     args = parser.parse_args()
     if args.before_result < 1:
         raise SystemExit("--before-result must be at least 1")
@@ -215,10 +226,15 @@ def main() -> int:
     elif "certificate mode" in first:
         mode = "certificate"
     else:
-        raise SystemExit(f"{args.state}: the first line does not name the mode (sim/state_regs.py writes it)")
+        raise SystemExit(
+            f"{args.state}: the first line does not name the mode (sim/state_regs.py writes it)"
+        )
     state_md5 = hashlib.md5(state_text.encode()).hexdigest()
-    names = [line.strip() for line in state_text.splitlines()
-             if line.strip() and not line.startswith("#")]
+    names = [
+        line.strip()
+        for line in state_text.splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
     vcd = Vcd(args.vcd)
     signals, missing = state_vars(vcd, args.root, names)
     if missing:
@@ -304,9 +320,11 @@ def main() -> int:
     ]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(lines) + "\n")
-    print(f"snapshot at time {snap_time} (edge {snap_index}), result at time {result_time} "
-          f"(edge {result_index}), {len(signals)} signals, {em_m} bern_table rows "
-          f"({bern_seen} handshakes checked) -> {args.out}")
+    print(
+        f"snapshot at time {snap_time} (edge {snap_index}), result at time {result_time} "
+        f"(edge {result_index}), {len(signals)} signals, {em_m} bern_table rows "
+        f"({bern_seen} handshakes checked) -> {args.out}"
+    )
     return 0
 
 

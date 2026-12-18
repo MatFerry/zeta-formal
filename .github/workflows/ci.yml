@@ -16,11 +16,12 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           working-directory: zeta
-      - run: uv sync --dev
+      - run: uv sync --locked --dev --extra arb
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - run: uv run pytest tests
+      - run: uv run --extra arb pytest tests
+      - run: uv run --extra arb python formal/em_compositional/rh_cert_plan.py check --reevaluate
 
   rtl-lint:
     runs-on: ubuntu-24.04
@@ -36,6 +37,7 @@ jobs:
             echo "== verilator --lint-only $top =="
             verilator --lint-only -Wall --top-module "$top" -f rtl/filelists/generic-sim.f
           done
+      - run: bash scripts/formal_lint.sh verilator
 
   sim-smoke:
     runs-on: ubuntu-24.04

@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, Optional, Tuple
+from typing import Any
 
 FRAC = 16
 SIGMA_HALF = 1 << (FRAC - 1)
@@ -54,7 +54,8 @@ PASS_PROPERTIES = (
 COVER_PROPERTIES = ("cp_result", "cp_offline_result")
 
 Interval = tuple[Fraction, Fraction]
-Projections = Tuple[Optional[Interval], Optional[Interval]]
+# This module also runs on the farm with Python 3.9.
+Projections = tuple["Interval | None", "Interval | None"]
 
 
 def power_of_two(exponent: int) -> Fraction:
@@ -456,7 +457,8 @@ def coverage(requested: Rectangle, tiles: list[Tile]) -> dict[str, int]:
 
 
 def manifest(tiles: list[Tile]) -> tuple[str, str]:
-    jobs, expected = [], []
+    jobs: list[str] = []
+    expected: list[str] = []
     for tile in tiles:
         candidate = tile.candidate
         if candidate is None:

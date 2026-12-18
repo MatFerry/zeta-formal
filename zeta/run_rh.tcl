@@ -3,8 +3,10 @@
 # Before the first run, also write the bound tables (ZETA_ROM_BIND):
 #   python3 formal/em_compositional/rom_bind.py   (after gen_tables.py)
 #
-# The RH property in SVA form, on the whole legal Q16.16 input domain
-# (sigma_raw 1..0xffff, t_raw 0..0x7fffffff, both free):
+# The near-half test on Q16.16 RTL results. The input domain starts at
+# sigma_raw 1..0xffff, t_raw 0..0x7fffffff before the restrictions below.
+# The launcher pins the sigma range, concrete multipliers, reset policy and
+# checked ROMs. Height windows and ProofGrid settings come from the session.
 #
 #   ap_small_implies_near_half:
 #     out_valid && below_eps |-> |sigma - 1/2| < 2^eps1_exp
@@ -27,10 +29,11 @@
 # column right of the sigma tolerance. It rests on the monotonicity of |xi|
 # right of the line, proved in Lean for |t| <= 32768 from the known zeros
 # (BoundedH.boundedH; for all t it is equivalent to RH), and on a bound on
-# the gamma factor; see "Assume 2: the xi column" in the README. eps_exp is
-# then the threshold the run stands for: the proof is made at eps_exp + lift,
-# the lift being 1, 2, 3 or 4 for a top height up to t = 96, 1536, 24576 or
-# the whole range, and a pass covers the columns it leaves out at 2^eps_exp.
+# the gamma factor. Jasper checks the retained RTL points at eps_exp + lift.
+# The lift is 1, 2, 3 or 4 for a top height up to t = 96, 1536, 24576 or
+# the whole range. Extending a pass to omitted RTL points at 2^eps_exp
+# requires a separate uniform RTL error bound on both sides of the comparison.
+# See "Assume 2: the xi column" in the README for the required error budget.
 # The column passes next to a zero only if |zeta'| * 2^eps1_exp is about
 # 2^(eps_exp + lift) or more, so widen the tolerance with it: eps1_exp = -10
 # for eps_exp = -16 over the whole range. With eps1_exp = -16 the column fails
@@ -51,10 +54,11 @@
 # is then not processed. The last status of the assertion, with the
 # exclusions in force, is in <job>.final.tsv. There, proven means no trace
 # that avoids the listed points (and their squares) fails, on the part of the
-# box the assumptions allow: with symmetry = 1 the left half from t = 10 up is
-# not checked; with xi_column = 1 the columns right of 1/2 + 2^eps1_exp from
-# t = 10 up are not checked and the result stands for 2^eps_exp there, except
-# on the rows where an exclusion covers that column. cex means the loop
+# box the assumptions allow. From t = 10 up, symmetry = 1 omits the left half
+# and xi_column = 1 omits the columns right of 1/2 + 2^eps1_exp. A row where
+# an exclusion covers the boundary column remains undecided. The last two
+# fields record the progress assertions before exclusions and the list md5.
+# Check both before using the list as exhaustive. cex means the loop
 # stopped early (cex_max reached, or the trace was not read) and more remain. ar_cex means a trace on an abstraction was
 # reported and not read. Unprocessed, processing or error means nothing is
 # known. Any other status (undetermined) means none was found within the
@@ -67,8 +71,8 @@
 #   set ::env(ZETA_T_HI) 32'h000effff
 #
 # em_m is the number of Bernoulli terms, ZETA_EM_M. Keep 50 for the whole
-# domain: the M = 2 error was measured at the first zero only. A request takes
-# up to 10,888+ cycles, so expect a bounded result, not an unbounded proof.
+# domain. At 0x8005 / 0xe227e, M = 2 and M = 50 disagree on the 2^-14
+# threshold. Full-mode latency is 98 + 55*N + 130*M cycles per request.
 apply {{zeta_root} {
     set em_m 50
     set eps_exp -16
@@ -121,12 +125,32 @@ apply {{zeta_root} {
         ZETA_ASSUME_SYMMETRY $symmetry \
         ZETA_ASSUME_XI_COLUMN $xi_column \
         ZETA_XI_CLAIM_EPS_EXP $xi_claim \
+        ZETA_SIGMA_LO 32'h00000001 \
+        ZETA_SIGMA_HI 32'h0000ffff \
+        ZETA_ASSUME_MUL 0 \
+        ZETA_RESET_ZERO 0 \
+        ZETA_ELABORATE_OPTIONS {} \
+        ZETA_ROM_BIND 1 \
+        ZETA_ROM_BIND_NO_MD5 0 \
+        ZETA_ROM_BIND_NO_VALUE_CHECK 0 \
+        ZETA_SNAPSHOT {} \
+        ZETA_RH_PATH 0 \
+        ZETA_PATH_STEPS {} \
+        ZETA_PATH_CANDIDATE_T {} \
+        ZETA_PATH_PLAN {} \
         ZETA_CERTIFY_OFFLINE 0 \
+        ZETA_CERT_ON_LINE 0 \
+        ZETA_CERT_COMPONENT {} \
+        ZETA_CERT_NEGATIVE {} \
+        ZETA_CERT_RTL_LO {} \
+        ZETA_CERT_RTL_HI {} \
+        ZETA_CERT_ERROR {} \
         ZETA_SIGN_BOX 0 \
         ZETA_SYMBOLIC_BOX 0 \
         ZETA_ENTRY_ROWS {} \
         ZETA_EXPECT_RE {} \
         ZETA_EXPECT_IM {} \
+        ZETA_EXPECT_EM_M {} \
         ZETA_BOX_EXPECT_RE {} \
         ZETA_BOX_EXPECT_IM {}]
     set point_saved {}

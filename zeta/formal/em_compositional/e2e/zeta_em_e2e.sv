@@ -105,10 +105,10 @@
 // are confined to sigma <= 1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP, the first
 // column right of the sigma tolerance. Rests on a Lean theorem (bounded H) and
 // on known zeros, not on RH: see the assumption.
-// ZETA_XI_CLAIM_EPS_EXP is the output threshold the run stands for on the
-// columns it leaves out; ZETA_EPS_EXP must be above it by the lift the
-// assumption states, and ZETA_EPS_FROM_RE_ONEHALF_EXP must be given (its
-// default follows ZETA_EPS_EXP). Point and window runs only.
+// ZETA_XI_CLAIM_EPS_EXP is a conditional target for the omitted columns.
+// Applying it to RTL requires a separate uniform error bound. ZETA_EPS_EXP
+// must exceed it by the stated lift. Set ZETA_EPS_FROM_RE_ONEHALF_EXP
+// explicitly so the lift leaves the sigma tolerance fixed.
 `ifndef ZETA_ASSUME_XI_COLUMN
   `define ZETA_ASSUME_XI_COLUMN 0
 `endif
@@ -402,10 +402,9 @@ module zeta_em_e2e #(
   // height has |zeta| > 2^EPS_EXP / R > 2^XI_CLAIM_EPS_EXP, because EPS_EXP is
   // XI_LIFT_MIN or more above XI_CLAIM_EPS_EXP and R < 2^XI_LIFT_MIN.
   // With this assumption ap_small_implies_near_half is checked, from t = 10
-  // up, on sigma <= s0 only (with Assume 1, on [1/2, s0]), at 2^EPS_EXP. A
-  // pass then stands for the property at 2^XI_CLAIM_EPS_EXP, not at
-  // 2^EPS_EXP, on every column right of s0 at the heights of the box (with
-  // Assume 1 also on every column left of the line, through the mirror).
+  // up, on sigma <= s0 only (with Assume 1, on [1/2, s0]), at 2^EPS_EXP.
+  // The target 2^XI_CLAIM_EPS_EXP on omitted RTL columns is conditional
+  // on a separate error bound for the retained and omitted points below.
   // A failure on s0 does not imply one at the claimed threshold: that row is
   // not decided and needs a run without this assumption. Next to a zero rho
   // the column can pass only if |zeta'(rho)| * SIGMA_EPS_RAW * 2^-16 is about
@@ -452,8 +451,19 @@ module zeta_em_e2e #(
     a_xi_monotone_column: assume property (@(posedge clk) disable iff (!rst_n)
         accepted |-> {1'b0, sigma_input} <= XI_SIGMA_MAX || t_input < XI_T_MIN);
     if (T_HI >= XI_T_MIN && XI_HAS_COLUMN) begin : xi_column_present
+      // Tag the accepted request. On a simultaneous result and next start
+      // the cover samples the old tag, even if the new height is different.
+      logic column_pending;
+      always_ff @(posedge clk) begin
+        if (!rst_n) column_pending <= 1'b0;
+        else if (accepted)
+          column_pending <= t_input >= XI_T_MIN && {1'b0, sigma_input} == XI_SIGMA_MAX;
+        else if (out_valid) column_pending <= 1'b0;
+      end
       cp_xi_column_request: cover property (@(posedge clk) disable iff (!rst_n)
           accepted && t_input >= XI_T_MIN && {1'b0, sigma_input} == XI_SIGMA_MAX);
+      cp_xi_column_result: cover property (@(posedge clk) disable iff (!rst_n)
+          column_pending && out_valid && result_matches_pending);
     end
   end
 
@@ -704,6 +714,29 @@ module zeta_em_e2e #(
                                   bern_count == BERN_COUNT_W'(M);
   ap_result_has_request: assert property (@(posedge clk) disable iff (!rst_n)
       out_valid |-> result_matches_pending);
+  // A point/window stream from reset must launch whenever idle and return
+  // each result before replacing its tag. The new request can share the
+  // completion edge. One-request snapshots start after acceptance and use
+  // their own pinned state and result cover, without this extra register.
+  if (!BOX_MODE && !CERTIFY_OFFLINE && !RH_PATH && !`ZETA_ONE_REQUEST) begin : request_progress
+    // The full-mode latency is 98 + 55*N + 130*M. Allow some slack and use
+    // the largest legal N in this window. Age is zero on the first cycle
+    // after acceptance and saturates if a result never arrives.
+    localparam int CYCLE_LIMIT = 500 + 60 * int'(host_n(T_HI)) + 130 * M;
+    localparam int AGE_W = $clog2(CYCLE_LIMIT + 1);
+    logic [AGE_W-1:0] age;
+
+    always_ff @(posedge clk) begin
+      if (!rst_n || !pending || (out_valid && result_matches_pending)) age <= '0;
+      else if (age < AGE_W'(CYCLE_LIMIT)) age <= age + 1'b1;
+    end
+    ap_request_ready: assert property (@(posedge clk) disable iff (!rst_n)
+        !pending |-> accepted);
+    ap_request_order: assert property (@(posedge clk) disable iff (!rst_n)
+        pending && accepted |-> out_valid && result_matches_pending);
+    ap_request_completes: assert property (@(posedge clk) disable iff (!rst_n)
+        pending |-> age < AGE_W'(CYCLE_LIMIT));
+  end
   if (!SYMBOLIC_BOX && !CERTIFY_OFFLINE && !RH_PATH) begin : small_result
     ap_small_implies_near_half: assert property (@(posedge clk) disable iff (!rst_n)
         out_valid && below_eps |-> {1'b0, sigma_delta_raw} < SIGMA_EPS_RAW);

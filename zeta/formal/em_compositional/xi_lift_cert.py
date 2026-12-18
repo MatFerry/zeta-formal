@@ -24,13 +24,15 @@ formal/em_compositional/xi_lift_cert.py. Exit status 0 when every cutoff holds.
 The values it prints are quoted in the comment of a_xi_monotone_column in
 e2e/zeta_em_e2e.sv; the closed form at the end is only for comparison.
 """
+
 import math
 import sys
-from flint import arb, acb, ctx
+
+from flint import acb, arb, ctx
 
 ctx.prec = 128
-EPS = 2.0 ** -11          # relative width of a t cell
-U_CELLS = 16              # cells across u in [1/2, 1]
+EPS = 2.0**-11  # relative width of a t cell
+U_CELLS = 16  # cells across u in [1/2, 1]
 T_MIN = 10.0
 CUTOFFS = [  # (T_HI raw Q16.16, lift L)
     (0x0060_0000, 1),
@@ -39,34 +41,31 @@ CUTOFFS = [  # (T_HI raw Q16.16, lift L)
     (0x7FFF_FFFF, 4),
 ]
 HALF_LOG_PI = arb.pi().log() / 2
-DU = arb(0.5) / (2 * U_CELLS)                                       # half width in u
-U_CENTRES = [arb(0.5) + (2 * k + 1) * DU for k in range(U_CELLS)]   # exact binary values
+DU = arb(0.5) / (2 * U_CELLS)  # half width in u
+U_CENTRES = [arb(0.5) + (2 * k + 1) * DU for k in range(U_CELLS)]  # exact binary values
 
 
-def d_at(u, t):
+def d_at(u: arb, t: arb) -> arb:
     s = acb(u, t)
     return (1 / s + 1 / (s - 1)).real - HALF_LOG_PI + (s / 2).digamma().real / 2
 
 
-def cell_r_upper(a, b):
+def cell_r_upper(a: float, b: float) -> tuple[float, float]:
     """Upper bound of exp(max(D,0)/2) on [1/2,1] x [a,b]; a, b exact floats."""
     # t_c is (a+b)/2 rounded to a float; b - a is exact (Sterbenz, b <= 2a), and
     # |t - t_c| <= (b-a)/2 + one rounding <= b - a on the cell, so dt = b - a.
     t_c = arb((a + b) / 2)
     dt = arb(b - a)
     ta = arb(a)
-    lip = 3 / ta ** 2 + arb.pi() / (4 * ta)
+    lip = 3 / ta**2 + arb.pi() / (4 * ta)
     pad = lip * (DU + dt)
-    worst = None
+    worst = arb(0)
     for u in U_CENTRES:
         d = d_at(u, t_c) + pad
-        hi = d.mid() + d.rad()
-        hi = hi if worst is None else max(hi, worst)
-        worst = hi
-    worst = max(worst, arb(0))
-    r = (arb(worst) / 2).exp()
+        worst = max(worst, d.upper())
+    r = (worst / 2).exp()
     # Round the upper end up when it becomes a float.
-    return math.nextafter(float(r.mid() + r.rad()), math.inf), float(worst)
+    return math.nextafter(float(r.upper()), math.inf), float(worst)
 
 
 ok = True
@@ -81,14 +80,18 @@ for raw, lift in CUTOFFS:
         worst_r = max(worst_r, r)
         a = b
         pieces += 1
-    passed = worst_r < 2 ** lift
+    passed = worst_r < 2**lift
     ok &= passed
-    print(f"T_HI <= 0x{raw:08x} (t <= {t_cut:10.4f}): R <= {worst_r:.6f} vs 2^{lift} = {2 ** lift:2d}"
-          f"  {'OK' if passed else 'FAIL'}  (margin {2 ** lift / worst_r - 1:.3%})")
+    print(
+        f"T_HI <= 0x{raw:08x} (t <= {t_cut:10.4f}): R <= {worst_r:.6f} vs 2^{lift} = {2**lift:2d}"
+        f"  {'OK' if passed else 'FAIL'}  (margin {2**lift / worst_r - 1:.3%})"
+    )
 
-print(f"{pieces} t cells x {U_CELLS} u cells, prec {ctx.prec} bits, t cell width {EPS:.2e} relative")
+print(
+    f"{pieces} t cells x {U_CELLS} u cells, prec {ctx.prec} bits, t cell width {EPS:.2e} relative"
+)
 for raw, _ in CUTOFFS:
     t = arb(raw) / 65536
-    v = (t / (2 * arb.pi())) ** arb(0.25) * (arb(0.62) / t ** 2).exp()
+    v = (t / (2 * arb.pi())) ** arb(0.25) * (arb(0.62) / t**2).exp()
     print(f"closed form (t/2pi)^(1/4) exp(0.62/t^2) at t = {float(t):10.4f}: {float(v.mid()):.6f}")
 sys.exit(0 if ok else 1)

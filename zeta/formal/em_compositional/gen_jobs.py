@@ -162,13 +162,17 @@ E2E_ASSERTS = [
 ]
 
 
+# Point/window jobs from reset must also prove progress for every request.
+REQUEST_ASSERTS = ["ap_request_ready", "ap_request_order", "ap_request_completes"]
+
+
 class Job:
     def __init__(self, name: str, kind: str, **env: str) -> None:
         self.name = name
         self.env = {"ZETA_KIND": kind, "ZETA_JOB": name, **env}
         self.expected: list[tuple[str, str]] = []
 
-    def expect(self, prop: str, outcome: str) -> "Job":
+    def expect(self, prop: str, outcome: str) -> Job:
         self.expected.append((prop, outcome))
         return self
 
@@ -371,7 +375,7 @@ def point_jobs(args: argparse.Namespace, golden: Golden | None) -> list[Job]:
                 **rom_slice(t_raw, args.full_rom),
             )
             job.expect("cp_result", "covered")
-            for prop in E2E_ASSERTS:
+            for prop in E2E_ASSERTS + REQUEST_ASSERTS:
                 job.expect(prop, "pass")
             if golden is not None:
                 z_re, z_im = golden(sigma_raw, t_raw)
@@ -408,7 +412,7 @@ def window_jobs(args: argparse.Namespace, golden: Golden | None) -> list[Job]:
             ZETA_EPS_FROM_RE_ONEHALF_EXP=str(args.sigma_eps_exp),
             **rom_slice(t_raw, args.full_rom),
         )
-        for prop in E2E_ASSERTS:
+        for prop in E2E_ASSERTS + REQUEST_ASSERTS:
             job.expect(prop, "pass")
         job.expect("cp_result", "covered")
         if golden is not None and args.window <= MAX_GOLDEN_WINDOW:

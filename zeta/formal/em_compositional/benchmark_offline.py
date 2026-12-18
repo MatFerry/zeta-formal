@@ -147,9 +147,9 @@ def run_profile(
         else:
             log.write(b"Jasper did not write the run's expected.tsv snapshot.\n")
             summary_exit = 3
-    observations = []
-    with log_path.open(encoding="utf-8", errors="replace") as log:
-        for number, line in enumerate(log, 1):
+    observations: list[dict[str, int | str]] = []
+    with log_path.open(encoding="utf-8", errors="replace") as log_text:
+        for number, line in enumerate(log_text, 1):
             observations.extend(
                 {"line": number, "report": match.group()} for match in WORKER_MENTION.finditer(line)
             )

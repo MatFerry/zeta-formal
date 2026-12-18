@@ -5,6 +5,7 @@ this test proves the RTL executes the identical computation.
 """
 
 import os
+from dataclasses import replace
 
 import cocotb
 import mpmath as mp
@@ -33,6 +34,13 @@ def _programs() -> list[EmProgram]:
         sigma = mf.zero(0) if sv == 0.0 else mpf_from_real(mp.mpf(sv), FMT)
         t_fx = int(mp.nint(mp.mpf(tv) * (1 << 32)))
         progs.append(build_program(sigma, t_fx, FMT))
+    if FMT.width == 64:
+        # The strict 2^-14 decision flips between two and three Bernoulli
+        # terms here. Keep the same N and exact Q16.16 inputs in every run.
+        sigma = mpf_from_real(mp.mpf(0x8005) / 65536, FMT)
+        full = build_program(sigma, 0xE227E << 16, FMT)
+        progs.extend(replace(full, m=m, bern=full.bern[:m]) for m in (2, 3))
+        progs.append(full)
     return progs
 
 

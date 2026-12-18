@@ -1,5 +1,5 @@
 name = "zeta_hardy"
-defaultTargets = ["HardyZ", "LimbMul", "BoundedH"]
+defaultTargets = ["HardyZ", "LimbMul", "BoundedH", "LocalBox"]
 
 [[require]]
 name = "mathlib"
@@ -14,3 +14,6 @@ name = "LimbMul"
 
 [[lean_lib]]
 name = "BoundedH"
+
+[[lean_lib]]
+name = "LocalBox"

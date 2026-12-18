@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+from itertools import zip_longest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -67,8 +68,10 @@ def read_rows(path: Path, width: int) -> list[int]:
             raise SystemExit(f"{path}:{number}: address records are not supported")
         try:
             value = int(text, 16)
-        except ValueError:
-            raise SystemExit(f"{path}:{number}: expected one hex word, got {raw.strip()[:40]!r}")
+        except ValueError as error:
+            raise SystemExit(
+                f"{path}:{number}: expected one hex word, got {raw.strip()[:40]!r}"
+            ) from error
         if value >> width:
             raise SystemExit(f"{path}:{number}: word wider than {width} bits")
         rows.append(value)
@@ -94,13 +97,17 @@ def render() -> str:
         "// Each line below names a source table, its md5 and its rows; run.tcl",
         "// refuses this file when a source has changed since, and one written",
         "// by another version of this script (the format line).",
-        "// rom_bind format 5: harness instantiates zeta_rom_entries (whole table), zeta_rom_inv_np2 and zeta_rom_bern, one plain assign per row, binds only into exp_mpf and cexp_turns, no package",
+        "// rom_bind format 5: harness instantiates zeta_rom_entries (whole table), "
+        "zeta_rom_inv_np2 and zeta_rom_bern, one plain assign per row, "
+        "binds only into exp_mpf and cexp_turns, no package",
     ]
     tables = {}
     for name, rel, width in TABLES:
         path = REPO / rel
         if not path.is_file():
-            raise SystemExit(f"Missing {rel}. Run python3 formal/euler_maclaurin/gen_tables.py first.")
+            raise SystemExit(
+                f"Missing {rel}. Run python3 formal/euler_maclaurin/gen_tables.py first."
+            )
         rows = read_rows(path, width)
         digest = hashlib.md5(path.read_bytes()).hexdigest()
         header.append(f"// table {rel} md5 {digest} rows {len(rows)}")
@@ -120,8 +127,11 @@ def render() -> str:
         generate block, no array constant."""
         width, rows = tables[name]
         digits = (width + 3) // 4
-        return "\n".join(f"  assign {target}[{index}] = {width}'h{value:0{digits}x};"
-                         for index, value in enumerate(rows))
+        return "\n".join(
+            f"  assign {target}[{index}] = {width}'h{value:0{digits}x};"
+            for index, value in enumerate(rows)
+        )
+
     body = f"""
 // The harness tables of zeta_em_e2e, one module per table, instantiated by
 // the harness itself under ZETA_ROM_BIND. Each row is its own assign with the
@@ -175,7 +185,8 @@ module zeta_rom_exp_consts #(
 );
 {arrays("EXPLN_W64_EXP")}
   if (FILE == "rtl/common/fn/tables/expln_w64_exp.mem") begin : w64
-    if (CONSTW != 96 || ROWS != {n["EXPLN_W64_EXP"]}) begin : bad_shape
+    if (CONSTW != 96 || ROWS != \
+{n["EXPLN_W64_EXP"]}) begin : bad_shape
       $error("zeta_rom_exp_consts: %0d rows of %0d bits do not match %s", ROWS, CONSTW, FILE);
     end
     for (genvar i = 0; i < ROWS; i++) begin : row
@@ -201,7 +212,8 @@ module zeta_rom_cexp_tables #(
 {arrays("CEXP_W64", "EXPLN_W64_EXP")}
   if (CEXP_FILE == "rtl/common/fn/tables/cexp_w64.mem" &&
       EXP_FILE == "rtl/common/fn/tables/expln_w64_exp.mem") begin : w64
-    if (CONSTW != 96 || NTBL != {n["CEXP_W64"]} || CONST_LINES != {n["EXPLN_W64_EXP"]}) begin : bad_shape
+    if (CONSTW != 96 || NTBL != {n["CEXP_W64"]} || CONST_LINES != \
+{n["EXPLN_W64_EXP"]}) begin : bad_shape
       $error("zeta_rom_cexp_tables: the table shape does not match %s / %s", CEXP_FILE, EXP_FILE);
     end
     for (genvar i = 0; i < NTBL; i++) begin : tbl_row
@@ -219,7 +231,8 @@ bind exp_mpf zeta_rom_exp_consts #(
     .CONSTW(CONSTW), .ROWS(TERMS + 2), .FILE(CONSTS_ROM)
 ) u_zeta_rom (.consts(consts));
 bind cexp_turns zeta_rom_cexp_tables #(
-    .CONSTW(CONSTW), .NTBL(NTBL), .CONST_LINES(CONST_LINES), .CEXP_FILE(CEXP_ROM), .EXP_FILE(EXP_ROM)
+    .CONSTW(CONSTW), .NTBL(NTBL), .CONST_LINES(CONST_LINES), .CEXP_FILE(CEXP_ROM), \
+.EXP_FILE(EXP_ROM)
 ) u_zeta_rom (.tbl(tbl), .econsts(econsts));
 """
     return "\n".join(header) + "\n" + body
@@ -228,8 +241,10 @@ bind cexp_turns zeta_rom_cexp_tables #(
 def check(path: Path) -> int:
     """Compare path with the file the .mem files give now; see --check."""
     if not path.is_file():
-        print(f"Missing {path}. Run python3 formal/em_compositional/rom_bind.py first.",
-              file=sys.stderr)
+        print(
+            f"Missing {path}. Run python3 formal/em_compositional/rom_bind.py first.",
+            file=sys.stderr,
+        )
         return 2
     try:
         want = render()
@@ -243,21 +258,27 @@ def check(path: Path) -> int:
         print(f"rom_bind.sv md5 {digest}: every line matches the {len(TABLES)} tables")
         return 0
     have_lines, want_lines = have.split("\n"), want.split("\n")
-    for number, (got, expected) in enumerate(zip(have_lines, want_lines), 1):
-        if got != expected:
-            break
-    else:
-        number = min(len(have_lines), len(want_lines)) + 1
-    print(f"{path} (md5 {digest}) differs from the .mem files at line {number}. "
-          "Rerun python3 formal/em_compositional/rom_bind.py.", file=sys.stderr)
+    number = next(
+        i
+        for i, (got, expected) in enumerate(zip_longest(have_lines, want_lines), 1)
+        if got != expected
+    )
+    print(
+        f"{path} (md5 {digest}) differs from the .mem files at line {number}. "
+        "Rerun python3 formal/em_compositional/rom_bind.py.",
+        file=sys.stderr,
+    )
     return 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=OUT)
-    parser.add_argument("--check", action="store_true",
-                        help="compare FILE with the .mem files instead of writing it")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="compare FILE with the .mem files instead of writing it",
+    )
     args = parser.parse_args()
     if args.check:
         return check(args.out)
@@ -269,8 +290,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    if sys.version_info < (3, 9):
-        print(f"rom_bind.py needs Python 3.9 or newer, not {sys.version.split()[0]}",
-              file=sys.stderr)
+    if sys.version_info < (3, 9):  # noqa: UP036 - standalone farm script
+        print(
+            f"rom_bind.py needs Python 3.9 or newer, not {sys.version.split()[0]}", file=sys.stderr
+        )
         sys.exit(3)
     sys.exit(main())

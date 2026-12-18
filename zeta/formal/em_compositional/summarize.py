@@ -8,7 +8,8 @@ are matched on their last hierarchical component.
 
 A suite run in shards (run_suite.tcl ZETA_SUITE_SHARD=<k>/<n>) leaves n
 directories, each with shard.txt and the whole manifest's expectations in
-expected_all.tsv. Give all n: the comparison then uses expected_all.tsv, and
+expected_all.tsv. The suite.sha256 stamps must identify the same proof inputs.
+Give all n: the comparison then uses expected_all.tsv, and
 is refused unless the directories are shards 1 to n of one manifest, each
 once. Given only some of them, the cases of the others count as not run.
 
@@ -20,6 +21,7 @@ not name; 3 unusable input.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -59,24 +61,39 @@ def read_shards(dirs: list[Path]) -> Path | None:
     marked = [d for d in dirs if (d / "shard.txt").is_file()]
     if not marked:
         if len(dirs) > 1:
-            fail("several results directories are compared only as the shards of one suite (shard.txt)")
+            fail("several result directories require shards of one suite (shard.txt)")
         return None
     if len(marked) != len(dirs):
         fail("mix of shard and non-shard results directories")
     seen: dict[int, Path] = {}
     sizes = set()
+    identities = set()
     for d in dirs:
+        stamp = d / "suite.sha256"
+        identity = stamp.read_text().strip() if stamp.is_file() else ""
+        if not re.fullmatch(r"[a-f0-9]{64}", identity):
+            fail(f"{stamp}: missing or invalid proof input digest, rerun the shard")
+        identities.add(identity)
         words = (d / "shard.txt").read_text().split()
-        if len(words) != 2 or not all(w.isdigit() for w in words) or not 1 <= int(words[0]) <= int(words[1]):
+        if (
+            len(words) != 2
+            or not all(w.isdigit() for w in words)
+            or not 1 <= int(words[0]) <= int(words[1])
+        ):
             fail(f"{d / 'shard.txt'}: expected '<k> <n>'")
         k, n = int(words[0]), int(words[1])
         sizes.add(n)
         if k in seen:
             fail(f"{seen[k]} and {d} are both shard {k}")
         seen[k] = d
+    if len(identities) != 1:
+        fail("the shards used different proof inputs or settings (suite.sha256 differs)")
     if len(sizes) != 1:
         fail(f"the directories are shards of different splits: n = {sorted(sizes)}")
-    whole = {(d / "expected_all.tsv").read_bytes() if (d / "expected_all.tsv").is_file() else None for d in dirs}
+    whole = {
+        (d / "expected_all.tsv").read_bytes() if (d / "expected_all.tsv").is_file() else None
+        for d in dirs
+    }
     if None in whole:
         fail("a shard directory has no expected_all.tsv")
     if len(whole) != 1:
@@ -84,7 +101,8 @@ def read_shards(dirs: list[Path]) -> Path | None:
     n = sizes.pop()
     absent = sorted(set(range(1, n + 1)) - set(seen))
     if absent:
-        print(f"Shards not given: {', '.join(map(str, absent))} of {n}; their cases count as not run")
+        missing = ", ".join(map(str, absent))
+        print(f"Shards not given: {missing} of {n}; their cases count as not run")
     return dirs[0] / "expected_all.tsv"
 
 
@@ -177,9 +195,11 @@ def main() -> None:
     if unknown_jobs:
         print("Not compared, expected.tsv does not name the case: " + ", ".join(unknown_jobs))
     # Which bound tables each case analyzed (run.tcl writes <job>.rom_bind).
-    tables = {}
+    tables: dict[str, list[str]] = {}
     for path in sorted(p for d in dirs for p in d.glob("*.rom_bind")):
         tables.setdefault(path.read_text().strip().replace("\t", ", "), []).append(path.stem)
+    if len(dirs) > 1 and len(tables) > 1:
+        fail("the shards used different ROM tables or validation settings")
     for line, jobs in sorted(tables.items()):
         more = f" and {len(jobs) - 3} more" if len(jobs) > 3 else ""
         print(f"Tables {line}: {', '.join(jobs[:3])}{more}")

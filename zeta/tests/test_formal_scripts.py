@@ -92,6 +92,10 @@ def test_manifest_fields_are_accepted_by_run_suite(
     assert len(names) == len(set(names)) == 7 + 2 + 5 + 2 * 3 + 2 + 1 + 3
     expected = [line.split("\t") for line in (tmp_path / "expected.tsv").read_text().splitlines()]
     assert {job for job, _prop, _outcome in expected} == set(names)
+    for prop in ("ap_request_order", "ap_request_ready", "ap_request_completes"):
+        assert {job for job, label, status in expected if label == prop and status == "pass"} == {
+            job for job in names if job.startswith(("pt_", "win_"))
+        }
     assert {outcome for _job, _prop, outcome in expected} <= {
         "pass",
         "cex",

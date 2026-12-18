@@ -51,7 +51,10 @@ contain the tables.
   opposite-direction boxes and a one-request off-line certificate benchmark. It also has a
   Lean 4 proof of the magnitude comparison.
 
-Each README records what has and has not been run; JasperGold results are not claimed here.
+The [continuous first-zero band](formal/em_compositional/README.md#a-continuous-band-near-the-first-zero)
+uses Lean for a conditional uniqueness theorem and Arb for the numerical
+hypotheses. The [threshold regression](formal/em_compositional/README.md#the-m2-threshold-regression)
+compares M=2, 3 and 50 at the small value missed by M=2.
 The parts that need no JasperGold licence run from the repository root:
 
 ```sh

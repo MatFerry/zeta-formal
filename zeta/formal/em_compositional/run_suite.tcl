@@ -4,8 +4,8 @@
 # ZETA_SUITE_SHARD=<k>/<n> runs only cases k, k+n, k+2n, ... of the manifest
 # (counted from 1), so n sessions on n hosts share one manifest. Each writes
 # its own results directory with its part of jobs.tsv and expected.tsv, the
-# whole expected.tsv as expected_all.tsv, and shard.txt ("<k> <n>"):
-# summarize.py given all n directories checks that every case ran.
+# whole expected.tsv as expected_all.tsv, shard.txt ("<k> <n>") and the
+# suite.sha256 input digest. summarize.py checks for mixed suites.
 set suite_script_dir [file normalize [file dirname [info script]]]
 set suite_default_dir [file normalize [file join $suite_script_dir ../../sim_build/zeta_compositional]]
 set suite_input_dir $suite_default_dir
@@ -33,6 +33,24 @@ if {![file isfile $suite_manifest] || ![file isfile $suite_expected]} {
         error "ZETA_MANIFEST_DIR must contain jobs.tsv and expected.tsv: $suite_input_dir"
     }
     error "Run python3 formal/em_compositional/gen_jobs.py before sourcing the suite"
+}
+
+set suite_shard ""
+if {[info exists ::env(ZETA_SUITE_SHARD)] && $::env(ZETA_SUITE_SHARD) ne ""} {
+    set suite_shard $::env(ZETA_SUITE_SHARD)
+    if {![regexp {^([1-9][0-9]*)/([1-9][0-9]*)$} $suite_shard -> shard_k shard_n] || $shard_k > $shard_n} {
+        error "ZETA_SUITE_SHARD must be <k>/<n> with 1 <= k <= n, got '$suite_shard'"
+    }
+    set suite_python python3
+    if {[info exists ::env(ZETA_PYTHON)] && $::env(ZETA_PYTHON) ne ""} {
+        set suite_python $::env(ZETA_PYTHON)
+    }
+    set suite_hash_command [list $suite_python [file join $suite_script_dir suite_identity.py] $suite_input_dir]
+    set suite_id [exec {*}$suite_hash_command 2>@1]
+    if {![regexp {^[0-9a-f]{64}$} $suite_id] ||
+        ([info exists ::env(ZETA_SUITE_EXPECTED_ID)] && $suite_id ne $::env(ZETA_SUITE_EXPECTED_ID))} {
+        error "The suite inputs changed since launch. Reload the plan before running a shard."
+    }
 }
 
 set suite_input [open $suite_manifest r]
@@ -63,12 +81,7 @@ close $suite_input
 if {[dict size $suite_jobs] == 0} {
     error "The suite manifest contains no cases"
 }
-set suite_shard ""
-if {[info exists ::env(ZETA_SUITE_SHARD)] && $::env(ZETA_SUITE_SHARD) ne ""} {
-    set suite_shard $::env(ZETA_SUITE_SHARD)
-    if {![regexp {^([1-9][0-9]*)/([1-9][0-9]*)$} $suite_shard -> shard_k shard_n] || $shard_k > $shard_n} {
-        error "ZETA_SUITE_SHARD must be <k>/<n> with 1 <= k <= n, got '$suite_shard'"
-    }
+if {$suite_shard ne ""} {
     set shard_jobs {}
     set index 0
     dict for {name options} $suite_jobs {
@@ -179,4 +192,12 @@ puts "zeta suite: [expr {[dict size $suite_jobs] - [llength $suite_failed]}] of\
     [dict size $suite_jobs] cases ran to completion"
 if {[llength $suite_failed]} {
     error "Suite cases failed to run: $suite_failed"
+}
+if {$suite_shard ne ""} {
+    if {[exec {*}$suite_hash_command 2>@1] ne $suite_id} {
+        error "Suite inputs changed during shard $suite_shard. Rerun it with stable inputs."
+    }
+    set out [open [file join $suite_results suite.sha256] w]
+    puts $out $suite_id
+    close $out
 }

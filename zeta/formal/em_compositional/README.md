@@ -6,10 +6,11 @@ and opposite-direction hits on the Q16.16 grid. The
 [full-domain magnitude experiment](../euler_maclaurin/README.md) releases the
 inputs for the original near-half assertion.
 
-Status: no case of this suite has been run in JasperGold by anyone, and
-`run.tcl`, `run_suite.tcl`, and `summarize.py` have never seen real Jasper
-output. The table says what each case is designed to check. See
-[Verification history](#verification-history) for what has been run.
+The dataflow proof closed by induction under the unit contracts. The
+first-zero neighbour also closed from the 200-cycle snapshot in `zns_200`.
+The full symbolic path remains open. See [the split proof](#split-path-proof)
+for the farm results and [the continuous band](#a-continuous-band-near-the-first-zero)
+for an independent Lean and Arb check.
 
 | Case | Tool | What it checks |
 | --- | --- | --- |
@@ -172,14 +173,14 @@ ZETA_KIND=ctrl jg -batch formal/em_compositional/run.tcl -proj /tmp/zeta_ctrl
 | `ZETA_MANIFEST_DIR` | Optional directory containing the suite's `jobs.tsv` and `expected.tsv` |
 | `ZETA_PROOFGRID_TCL` | Site ProofGrid Tcl, sourced before each proof |
 | `ZETA_PROVE_TIME_LIMIT` | Optional time limit passed to `prove` |
-| `ZETA_EM_M` | Kind `e2e`: Bernoulli correction terms, 1 to 50 (default 50), the first M rows of `bern.mem`. N keeps the M = 50 rule. The golden words assume 50, so `ZETA_EXPECT_*` and `ZETA_BOX_EXPECT_*` refuse other values; a snapshot file records its own M and `ZETA_SNAPSHOT` must match it. At the first-zero neighbour, M = 2 is 1.3e-8 from the M = 50 result (Verilator). |
+| `ZETA_EM_M` | Kind `e2e`: Bernoulli correction terms, 1 to 50 (default 50), the first M rows of `bern.mem`. N keeps the M = 50 rule. Point words can specify `ZETA_EXPECT_EM_M`. Box words require M = 50. Snapshot pins must match M. See the [threshold regression](#the-m2-threshold-regression) for a point that changes decision at M = 3. |
 | `ZETA_ROM_BIND` | Kind `e2e`, default `1`: the tables (`entries`, `inv_np2_table`, `bern_table` of the harness, `consts` of `exp_mpf`, `tbl` and `econsts` of `cexp_turns`) come from the constants of `sim_build/zeta_formal/rom_bind.sv` (three modules the harness instantiates, one per table, and modules bound into the two RTL units) instead of the `initial $readmemh` loads (see "Tables in JasperGold"). Write that file with `python3 formal/em_compositional/rom_bind.py` after `gen_tables.py`; `run.tcl` (and `run_assume_theorem.tcl`, `run_theorem_vcd.tcl`, through `rom_bind.tcl`) refuses it, before `clear -all`, when a listed `.mem` file has changed since (tcllib `md5`, `md5sum` or `md5`; `ZETA_ROM_BIND_NO_MD5=1` skips this) or when any line differs from what `rom_bind.py --check` builds from the `.mem` files (run with `ZETA_PYTHON`, default `python3`, which must be Python 3.9 or newer; `ZETA_ROM_BIND_NO_VALUE_CHECK=1` skips this). After the proof the run prints the md5 of the file it analyzed and how it was checked (`zeta: tables analyzed: ...`, just before the report) and writes the same line to `<results>/<job>.rom_bind` (`assume_theorem.rom_bind`, `theorem_vcd.rom_bind` for the two launchers); `summarize.py` lists them. `run_suite.tcl` keeps these settings and `ZETA_PYTHON` fixed across its cases. `0` restores the `$readmemh` loads. |
 | `ZETA_RH_PATH`, `ZETA_PATH_STEPS`, `ZETA_PATH_CANDIDATE_T` | Kind `e2e`: the Newton path from a start point in the input box to a candidate grid point (see "RH path"). `ZETA_PATH_STEPS` is the number of moves, 1 to 16 (default 4); `ZETA_PATH_CANDIDATE_T=32'h<t_raw>` enables `ap_path_one_candidate`. Needs `ZETA_SIGMA_HI <= 32'h0000fffe` and `ZETA_EPS_EXP <= -10`, the full entry table and no other mode. |
 | `ZETA_PATH_PLAN` | With `ZETA_RH_PATH=1` and `ZETA_PATH_CANDIDATE_T`: stage 3 of the split path proof (see "Split path proof"). The datapath is replaced by `zeta_path_oracle`, which `rh_path_plan.py oracle` writes to `sim_build/zeta_compositional/path_oracle/<job>.sv` from the plan after checking that the plan's settings line is this run's (thresholds, M, moves, candidate, box and the md5 of the bound tables, which must be on with the row check). |
 | `ZETA_EXPECT_EM_M` | The M that `ZETA_EXPECT_RE/IM` were made with (default 50); it must equal `ZETA_EM_M`. The point jobs of a path plan set it to the plan's M. |
 | `ZETA_CEX_LOOP`, `ZETA_CEX_SKIP_RADIUS`, `ZETA_CEX_FILE` | Kind `e2e`, point and window runs: collect up to `ZETA_CEX_LOOP` counterexamples of `ap_small_implies_near_half` (see "Listing the counterexamples"). Each one is assumed never to be requested again, written to `ZETA_CEX_FILE` (default `<results>/<job>.cex.tsv`, tied to the settings it was made with), and the property is proved again; the last status goes to `<job>.final.tsv`. `ZETA_CEX_SKIP_RADIUS=<r>` excludes the square of r raw steps around each one. |
 | `ZETA_ASSUME_SYMMETRY` | Kind `e2e`, point and window runs: adds `a_symmetry_functional_equation`, which confines requests to sigma at or above one half from `t = 10` up (both halves stay free below). It rests on the functional equation: for sigma below one half, `abs(zeta)` at the mirror point `1 - sigma` is not larger, so a small result on the left has one on the right. That is a theorem about exact zeta taken from the literature, not proved here. `run_rh.tcl` sets it. |
-| `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` | Kind `e2e`, point and window runs; rests on the Lean theorem `BoundedH.boundedH` (from the known zeros, not RH): adds `a_xi_monotone_column`, which confines requests from `t = 10` up to sigma at or below the first column right of the sigma tolerance, `1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP`. The run is made at `ZETA_EPS_EXP` and stands for the property at `2**ZETA_XI_CLAIM_EPS_EXP` on the columns it leaves out (see "Assume 2: the xi column"). `ZETA_EPS_EXP` must be at least `ZETA_XI_CLAIM_EPS_EXP` + 1, 2, 3 or 4 for `ZETA_T_HI` up to t = 96, 1536, 24576 or the top, `ZETA_EPS_FROM_RE_ONEHALF_EXP` must be given, and the box must hold the column whenever, at `t >= 10`, an assumption removes requests of it that could fail (outside the sigma tolerance); `run.tcl` and the harness both refuse anything else. `run_rh.tcl` sets it from its `xi_column` option (default 0), `run_rh_path.tcl` clears it, and `rh_path_plan.py` refuses a counterexample list made with it. |
+| `ZETA_ASSUME_XI_COLUMN`, `ZETA_XI_CLAIM_EPS_EXP` | Kind `e2e`, point and window runs; rests on the Lean theorem `BoundedH.boundedH` (from the known zeros, not RH): adds `a_xi_monotone_column`, which confines requests from `t = 10` up to sigma at or below the first column right of the sigma tolerance, `1/2 + 2**ZETA_EPS_FROM_RE_ONEHALF_EXP`. Jasper checks the retained requests at `2**ZETA_EPS_EXP`. The target `2**ZETA_XI_CLAIM_EPS_EXP` for omitted RTL requests needs a separate uniform error bound (see "Assume 2: the xi column"). `ZETA_EPS_EXP` must be at least `ZETA_XI_CLAIM_EPS_EXP` + 1, 2, 3 or 4 for `ZETA_T_HI` up to t = 96, 1536, 24576 or the top, `ZETA_EPS_FROM_RE_ONEHALF_EXP` must be given, and the box must hold the column whenever, at `t >= 10`, an assumption removes requests of it that could fail (outside the sigma tolerance); `run.tcl` and the harness both refuse anything else. `run_rh.tcl` sets it from its `xi_column` option (default 0), `run_rh_path.tcl` clears it, and `rh_path_plan.py` refuses a counterexample list made with it. |
 | `ZETA_MAX_TRACE_LENGTH`, `ZETA_ENGINE_MODE` | Optional Jasper trace and engine settings. A simulated transaction takes `6598 + 55*N` cycles (8,908 at zero 1, 10,888 at zero 50), and a shorter trace limit cannot reach `out_valid`. |
 | `ZETA_ELABORATE_OPTIONS` | Extra `elaborate` options |
 | `ZETA_CTRL_N_BOUND`, `ZETA_CTRL_M_BOUND` | Optional count bounds for `ctrl` |
@@ -520,7 +521,12 @@ computed sign is the true sign (no error bound), or that no zero was missed
 (Turing's method).
 
 **End to end.** The harness checks request/result association, ROM bounds,
-arithmetic flags, and output normalization. The legacy cases also check
+arithmetic flags, and output normalization. For point and window streams from
+reset, `ap_request_ready` checks launch when idle, `ap_request_order` prevents
+replacing the pending tag before a matching result, and `ap_request_completes`
+bounds each pending request by `500 + 60*N(t_hi) + 130*M` clocks.
+`ap_result_has_request` checks the pending tag and stream counts. A single
+`cp_result` trace cannot establish progress on the other inputs. The legacy cases also check
 `ap_small_implies_near_half`, and a fixed point can check the packed golden
 result with `ap_matches_golden`. The driver requests again in the cycle a
 result arrives and never stalls a stream, so it explores one host timing.
@@ -659,15 +665,20 @@ the symmetry or the xi column assumption. With `ZETA_CEX_SKIP_RADIUS=<r>` the sq
 steps around each point is excluded, which gives about one point per zero
 instead of all of them.
 
-The status in `<job>.final.tsv` says what the list is worth. `proven` means no
-trace that avoids the listed points (and, with the radius, their squares)
-fails the property, on the part of the box the assumptions allow: with
-`ZETA_ASSUME_SYMMETRY=1` the left half from t = 10 up is not checked, and
-with `ZETA_ASSUME_XI_COLUMN=1` the columns right of the xi column from t = 10
-up are not checked; there the result stands for the claimed threshold, except
-on every row where an exclusion covers the xi column (the rows of listed
-points, and with `ZETA_CEX_SKIP_RADIUS` every row within the radius of one),
-which are not decided. `cex`
+A `proven` target status in the third field of `<job>.final.tsv` covers
+traces avoiding the listed exclusions under the active assumptions. Field 9
+records why the loop ended. Fields 10 and 11 record the four request assertions
+on the **original window before exclusions** and the MD5 of the exact list.
+The planner requires a successful stop, four proofs and a matching digest.
+A replaced list is rejected even with `--allow-incomplete`. A legacy report
+without these fields can only produce an explicitly incomplete plan.
+
+`run_rh.tcl` sets the full legal sigma range and fixes the multiplier,
+reset, elaboration and ROM settings before each run. It restores the GUI
+environment afterward. The height range and site ProofGrid options remain
+configurable. For t ≥ 10, symmetry omits the left half and the ξ assumption
+omits columns to the right of the boundary. An exclusion covering that
+boundary leaves the corresponding row unresolved. A target status of `cex`
 means the loop stopped early, at the limit or on a trace it could not use, and
 counterexamples remain. `ar_cex` means a trace on an abstraction was reported
 and not read. Unprocessed, processing or error means nothing is known. Any
@@ -725,16 +736,13 @@ literature). So for the column `s0 = 1/2 + SIGMA_EPS_RAW` steps:
 
     |zeta(sigma + i t)| > |zeta(s0 + i t)| / R    for s0 < sigma < 1, t >= 10.
 
-If the result on `s0` is not below `2**ZETA_EPS_EXP`, no column right of it at
-that height is below `2**ZETA_EPS_EXP / R`, which is above
-`2**ZETA_XI_CLAIM_EPS_EXP` when `ZETA_EPS_EXP` is the lift above it. From
-`t = 10` up the run therefore checks only sigma at or below `s0` (with Assume 1,
-the band `[1/2, s0]`, of which only `s0` itself can fail), and a pass stands
-for `ap_small_implies_near_half` at `2**ZETA_XI_CLAIM_EPS_EXP` on every column
-right of `s0` at the heights of the box (with Assume 1, on the left half too,
-through the mirror point). The assertion JasperGold reports is the one at
-`2**ZETA_EPS_EXP`: always quote the claimed threshold with the result.
-`run.tcl` prints both at the start (`zeta: ZETA_ASSUME_XI_COLUMN ...`).
+The inequality concerns **exact ζ**. Jasper checks the retained RTL points
+at the raised threshold. For t ≥ 10 with both restrictions active the retained
+interval is `[1/2, s0]`. Only its right endpoint can fail. The two covers
+`cp_xi_column_request` and `cp_xi_column_result` distinguish accepting the boundary
+request from receiving its result. Neither discharges the numerical error
+obligation on omitted columns. Recheck a row without the assumptions whenever
+the boundary fails or its request was excluded.
 
 What a failure means. A failure on `s0` is not a counterexample at the claimed
 threshold; that row is not decided and needs a run without the assumption.
@@ -760,15 +768,18 @@ the top height of the window (`ZETA_T_HI`, the whole range if unset), and the
 job name gets `_xi` (for example `rh_xi`, `rh_xi_h00600000`), so its
 counterexample list is separate from the plain run's.
 
-What it does not check. Zero locations right of `s0` (they come from RH); the
-other assertions (`ap_flags_clear`, `ap_result_normalized`,
-`ap_result_has_request`, `ap_matches_golden`) on the requests it removes;
-and anything below `t = 10`, which is checked in full. The argument is for
-exact zeta. With an RTL error of at most e on both results it needs
-`e <= 2**ZETA_XI_CLAIM_EPS_EXP * (2^L / R - 1) / (1 + 1/R)`: 0.75%, 0.92% and
-1.02% of `2**ZETA_XI_CLAIM_EPS_EXP` at the cutoffs t = 96, 1536 and 24576 (R is
-within 1.2% of the power of two there), 79% with a lift of 4 at the top. No
-RTL error bound over the box is established here.
+**Error budget for an omitted RTL point.** Let `C` be the requested
+threshold and `2^L C` the raised threshold. Given a complex absolute error
+bound `e` on both evaluated points, a boundary pass implies the omitted RTL
+magnitude is at least `(2^L C - e) / R - e`. A sufficient condition is
+
+    e ≤ C (2^L - R) / (R + 1).
+
+No such bound over the full domain has been established. The ξ theorem
+depends on previously verified zero locations. It supplies no independent
+evidence for those locations. The RTL protocol, flags and normalization
+also remain unchecked on omitted requests. Below t = 10 the run retains
+both sides of the strip.
 
 Guards. `run.tcl` and the harness refuse: another mode (sign box, symbolic
 box, certificate, RH path); a missing `ZETA_XI_CLAIM_EPS_EXP` or
@@ -791,15 +802,104 @@ Checked so far: `scripts/formal_lint.sh` (two cases, Verilator and slang),
 the guard cases above in both tools, and the `run.tcl` checks in `tclsh`. Not
 run in JasperGold.
 
+## A continuous band near the first zero
+
+This experiment asks whether any zero can lie off the line in the real
+rectangle
+
+    0 < σ < 1,   926325/65536 ≤ t ≤ 926341/65536.
+
+It covers all real coordinates in that band. Its premises use neither the
+RTL approximation nor a catalogue of known zeros.
+
+1. Split the real axis into 128 closed intervals `[k/128, (k+1)/128]`.
+   [The Arb checker](first_zero_band.py) encloses the first-order coefficient
+   of `ζ(s + X)` on each whole rectangle, including its full height range.
+   With python-flint 0.9.0 at 128 bits, all lower bounds for `Re ζ′` were
+   positive. The smallest was approximately 0.416234. The checker fails
+   if the sign is undecided.
+2. [Lean](lean_hardy/LocalBox.lean) proves coverage using `floor(128 σ)`.
+   Positive `Re ζ′` makes `Re ζ` strictly increasing along a horizontal line.
+   A zero at σ has a reflected zero at 1−σ by the functional equation
+   and conjugation. Two distinct zeros would contradict strict increase.
+   Thus σ = 1/2. Positive `Re ζ′` also makes `Im ζ` strictly increasing
+   along the critical line in the band, allowing at most one zero there.
+3. Arb checks that Hardy Z is negative at `926333/65536` and positive at
+   `926334/65536`. By continuity there is a zero strictly between those
+   heights. `Zeta.first_zero_band_existsUnique` combines these signs with
+   the 128 derivative hypotheses and proves that this is the only zero
+   anywhere in the band.
+
+**Trust boundary.** Lean 4.36 checks the implication, including reflection,
+interval coverage and uniqueness. Arb supplies the numerical hypotheses
+externally. For Hardy Z the checker evaluates Mathlib's normalization
+`Re(ζ Γℝ) / |Γℝ|` and cross-checks the sign using the phase rotation. The Lean
+kernel does not replay the interval calculations or check the connection
+between the Python and Lean definitions. This result is local to the stated
+band. It makes no claim about the rest of the critical strip.
+
+From the inner `zeta/` directory, run the two checks independently.
+
+```tcsh
+uv run --extra arb python formal/em_compositional/first_zero_band.py
+cd formal/em_compositional/lean_hardy
+lake build LocalBox
+```
+
+A useful next JasperGold target is the controller for an adaptive partition.
+Every parent must either have a valid exclusion or uniqueness certificate,
+split into children covering the parent, or stay explicitly unresolved.
+Check that a timeout, missing certificate, overflow or unclassified child
+cannot turn into a successful parent. Lean supplies the rule for each leaf.
+The solver's role is to catch gaps in the finite decisions. The simple
+uniform split above already has its coverage proof in Lean.
+
+## The M=2 threshold regression
+
+For the 17×17 Q16.16 box around `0x8000/0xe227d`, the 272 off-line
+points all have nonzero ζ by Arb. Exactly 70 have `|ζ| < 2^-14`.
+At `sigma_raw=0x8005, t_raw=0xe227e` the threshold is
+`0.00006103515625`. The M=2 RTL magnitude is about `0.00006104252652`
+and Arb gives about `0.00006102556283`. This is a missed small value,
+not a zero. The archived **69** starts correctly record the M=2 sweep.
+
+| M | RTL below threshold | Disagreements with Arb | Checked absolute error budget E | Decisions needing refinement |
+|---|---:|---:|---:|---:|
+| 2 | 69 | 1 | 2⁻²⁵ | 2 |
+| 3 | 70 | 0 | 2⁻³³ | 0 |
+| 50 | 70 | 0 | 2⁻⁶¹ | 0 |
+
+These are Verilator path runs with bound ROMs, N=42 and exact decoding of
+both output words. Each budget was checked against Arb at those 272 inputs
+only. Simulation checks particular executions. A uniform error bound over
+other points or arbitrary RTL states remains open.
+
+**Decision rule.** With a certified error at most E, let r be the norm of
+the RTL word. Accept a small value only if `r + E < eps`. Reject it if
+`r - E >= eps`. Otherwise refine. For M=2 only `0x7ffb` and `0x8005` at
+`t_raw=0xe227e` need refinement. M=3 resolves both. For the distinct question
+of excluding an exact zero, `r > E` suffices.
+
+To repeat all three sweeps from `zeta/`, generate the tables and run
+
+```tcsh
+uv run python formal/euler_maclaurin/gen_tables.py
+uv run python formal/em_compositional/rom_bind.py
+uv run --extra arb python formal/em_compositional/first_zero_band.py --rtl
+```
+
+The Python regression pins the packed outputs for M=2, 3 and 50 and
+checks the entire archived start set against fresh Arb evaluations. The
+cocotb smoke test drives the same point through the Z64 RTL at all three
+settings.
+
 ## RH path
 
-`ap_small_implies_near_half` is the RH property in SVA form: a result with
-`abs(zeta) < 2**ZETA_EPS_EXP` implies sigma within
-`2**ZETA_EPS_FROM_RE_ONEHALF_EXP` of one half. Its counterexamples are the
-off-line grid points inside a small disc around a zero, of radius
-`eps / abs(zeta'(rho))`. `ZETA_RH_PATH=1` is an environment that takes such a
-point and walks to the grid point next to the zero, the candidate, so that a
-set of counterexamples collapses to one candidate per zero.
+The threshold test `ap_small_implies_near_half` asks whether a small RTL
+magnitude forces sigma to be near one half. A failure identifies a search
+candidate. It can happen at a nonzero value, and a rounded value can also
+miss the threshold. `ZETA_RH_PATH=1` follows a candidate to a nearby grid
+point using a Newton step.
 
 The start point is sampled once, free in the input box. Each step makes two
 requests, at the point (result `f`) and one sigma step to the right (result
@@ -852,10 +952,11 @@ first zero with `ZETA_EM_M=2`).
 
 ### Split path proof
 
-Proved in one piece (`stage full`), the path is three transactions of 2,668
+In the combined run (`stage full`), the path is three transactions of 2,668
 cycles from reset with the start free in the box. The first farm run
-(2026-12-07, `path_report`) covered every path cover within minutes but left
-every path assertion undetermined after two hours, BMC at about 143 cycles.
+(2026-12-07, `path_report`) reached four of the six path covers. The
+`cp_path_converged` and `cp_path_lost` covers and all six path assertions
+remained undetermined after two hours.
 `run_rh_path.tcl` therefore also runs it in three stages, iterating over the
 counterexamples instead of the whole box:
 
@@ -863,8 +964,8 @@ counterexamples instead of the whole box:
    counterexample loop on `ap_small_implies_near_half` (see "Listing the
    counterexamples"). It writes `<results>/rh_path_t<t_cand>_r<r>_m<M>_cex.cex.tsv`,
    every off-line point of the box with a small RTL result, and the last
-   status in `.final.tsv`: `proven` means the list is complete. Only this
-   stage is symbolic, and it is one transaction deep.
+   status in `.final.tsv`. Completeness needs the progress proofs and list
+   binding described above. The initial window is symbolic.
 2. `rh_path_plan.py plan`, where Verilator runs: one build of the path
    harness over the box (`run_point.sh` with `ZETA_PATH_BOX`; the start comes
    from `+zeta_sigma`/`+zeta_t`, `ZETA_SIM_STARTS`) walks the path from every
@@ -873,9 +974,9 @@ counterexamples instead of the whole box:
    `ZETA_RESET_ZERO`, a skip radius or the symmetry assumption) and a listed
    start that is not a counterexample in Verilator. `--final` is required: it
    must be the loop's `.final.tsv` for this list (the status of
-   `ap_small_implies_near_half`, the same settings, as many exclusions as the
-   list has points), and its status must be `proven`;
-   `--allow-incomplete` accepts another and marks the plan `INCOMPLETE`. It
+   `ap_small_implies_near_half`, matching settings, exclusion count and list
+   digest), with a clean final proof and all four progress checks proven.
+   `--allow-incomplete` labels partial evidence `INCOMPLETE`. It
    writes
    `formal/em_compositional/rh_path/t<t_cand>_r<r>_s<steps>_m<M>/`:
    `plan.tsv` (settings, the list's md5 and last status, each start with
@@ -948,16 +1049,18 @@ hosts; the walk job is the last line of the manifest), or with
 `plan_shard each` in one session, every job as its own shard, each starting
 when the one before has ended (results in
 `sim_build/zeta_compositional/rh_path_<name>/shard<k>of<n>/`, a
-`progress.tsv` there, and sourcing again resumes at the first unfinished
-shard; a finished shard, also one stopped by the time limit, reruns only
-after its `suite_done` file is deleted, and a second session is refused
-while the first one's process lives). `plan_time_limit` (for example `4h`;
-`{}` for none) bounds every job. Compare all
-the shard directories together with `summarize.py`.
+progress in `progress.tsv`). Resume requires `suite_done`, the correct shard
+number and a matching `suite.sha256`. The digest covers both manifests, the
+plan or certificates, referenced snapshots, RTL, formal sources, ROMs,
+proof settings and the site Tcl file. A changed input causes the previous
+directory to be archived and the shard to rerun. `summarize.py` rejects
+mixed or missing digests. A completed run can still contain open properties.
+Remove its `suite_done` to retry it with unchanged settings.
 
-What the variant establishes: the last 200 of 2,668 cycles of each word,
-proved in JasperGold from a state taken from Verilator; the walks on those
-words, proved; and the list of starts, from Verilator only.
+If all these jobs close, Jasper establishes the last 200 of 2,668 cycles
+of each word from the simulated state and the oracle walks on those words.
+Simulation supplies the starts and all prefixes. The archived plan alone
+does not establish any of these Jasper results.
 
 Checked here, not in JasperGold: with a two-point list (0x8001 and 0x7fff at
 0xe227d), the plan step ran in 36 s (one build, both walks, four distinct
@@ -990,7 +1093,11 @@ job starts 200 cycles before its result from a certificate-mode snapshot
 word); `--word-proof reset` writes from-reset jobs that take
 `plan_reset_zero` from `run_rh_path.tcl`. `rh_cert_plan.py check
 [--reevaluate]` checks a directory against the plan, the archived (or
-fresh) enclosures, the words and the snapshots. Run it with
+fresh) enclosures, the words and the snapshots. Both generation and
+checking require exactly one valid off-line certificate per listed start.
+A missing candidate is an error even if someone also removes its job and
+expected outcomes. The `certs` stage runs the archive check before launching
+or resuming jobs. Run it with
 `set stage certs` in `run_rh_path.tcl`, with the same `plan_shard`,
 `plan_from` and `plan_time_limit` as `stage plan`.
 
@@ -998,8 +1105,8 @@ At the first zero (`rh_certs/t000e227d_r1_s1_m2/`): all 69 starts have a
 certificate (41 on the real part, 28 on the imaginary part); the
 certificate at 0x8001/0xe227d is the one of `first-zero-neighbor/`. The
 simulated RTL words lie within 1.2e-3 of zeta relative to the component,
-using at most 0.5 % of each window. No JasperGold job has run yet; the
-first-zero neighbour's certificate job closed from a 200-cycle snapshot in
+using at most 0.5 % of each window. Closure of the full suite remains open.
+The first-zero neighbour's certificate job closed from a 200-cycle snapshot in
 about 1.6 h (`zns_200`).
 
 What it establishes, once the jobs close: zeta is not zero at any of the
@@ -1026,7 +1133,8 @@ the component is a parameter, not state, so the two of one height differ
 only in their VCD comment. Together with the 69 certificates: the box holds
 a zero on the line, and none of the off-line grid points the RH property
 flags is a zero. Points between grid points, and off-line grid points the
-property does not flag, are not covered.
+property does not flag, are outside this certificate suite. See the separate
+[continuous band argument](#a-continuous-band-near-the-first-zero).
 
 ## Finite-width interval exclusion
 
@@ -1219,7 +1327,11 @@ one pinned register (`acc_r`) makes it fail in SymbiYosys. Before the
 failed in JasperGold at the first result cycle (bound 201), while the
 20-cycle start, which reads no table, was proven. Both Bernoulli reads of
 that run fall in the last 200 cycles (157 and 27 cycles before the result).
-Whether the pins close it has not been run.
+The corrected `zns_200` run closed at bound 201. Before elaboration,
+`check_snapshot.py` now matches the pinned sigma, both t encodings, N, M,
+full mode and in-flight state against the request. This catches a swapped
+file even if its output would pass the same component window. Reaching the
+pinned state from reset remains a separate proof obligation.
 
 Rerun `sim/state_regs.py` (yosys with the slang plugin) after an RTL change:
 `trace_snapshot.py` refuses a VCD that lacks a listed signal. The register
