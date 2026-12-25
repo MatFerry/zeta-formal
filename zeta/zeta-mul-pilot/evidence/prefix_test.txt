@@ -1,0 +1,2 @@
+PASS K=3, 98304 signedness/operand/slice cases, 39262 in range with bad outputs rejected
+tb_mul_prefix.sv:38: $finish called at 98304 (1s)

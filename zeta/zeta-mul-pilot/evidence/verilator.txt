@@ -1,0 +1,17 @@
+Checked design/ROM manifest SHA256 4a58dfc02eb97593acce6e453220d0e4d945abdabf3a5e0248eaf60402f611eb
+14 cutpoints, 2289 products, SV SHA256 686f03f7aa31074b146b3ad9b9b43a88bacf81d6e41b95e6b43c0f08ac25bd7f
+Verilator 5.051 devel rev v5.050-55-g52287c025 (mod)
+Regenerated VCD. Operands, product bits and valid alignment matched.
+Verilator lint real, 0 guarded assumptions. No stopat in Verilator.
+Verilator lint free, 0 guarded assumptions. No stopat in Verilator.
+Verilator lint mant, 2 guarded assumptions. No stopat in Verilator.
+Verilator lint mant_cexp, 9 guarded assumptions. No stopat in Verilator.
+Verilator lint windows, 3 guarded assumptions. No stopat in Verilator.
+Verilator lint guarded, 14 guarded assumptions. No stopat in Verilator.
+Seed 1: age=2668 certified=1 z_re=0ffff0d3ce9215cf34656c z_im=1fffee9560c82c703b49cc  no assertion failures
+Seed 13: age=2668 certified=1 z_re=0ffff0d3ce9215cf34656c z_im=1fffee9560c82c703b49cc  no assertion failures
+Seed 257: age=2668 certified=1 z_re=0ffff0d3ce9215cf34656c z_im=1fffee9560c82c703b49cc  no assertion failures
+Seed 917: age=2668 certified=1 z_re=0ffff0d3ce9215cf34656c z_im=1fffee9560c82c703b49cc  no assertion failures
+Two intended faults detected (expected errors with continuation enabled)
+[95] %Error: mutant.sv:103: Assertion failed in tb_mul_pilot.dut.lookup_slnn.ap_mul_slnn_hit: 'assert' failed.
+[115] %Error: mutant.sv:179: Assertion failed in tb_mul_pilot.dut.lookup_phase.ap_mul_phase_product: 'assert' failed.

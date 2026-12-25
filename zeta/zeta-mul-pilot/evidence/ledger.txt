@@ -1,0 +1,73 @@
+PASS  reviewed chain, report-only, grant, bound, covers, mismatch, cycle, missing provider, evidence integrity
+pilot | 8 claims | 8 blocked | 6 ready for evidence work
+  pilot@m2-pilot [Integration] open | waiting on certificate, rom, cuts, monitor, response, window
+    Compose the fixed M2 result with the concrete implementation and numerical certificate
+    cover=na  evidence=run_mul_pilot.tcl
+  certificate@q16-R [Numerics] granted
+    Trusted Arb enclosure and error bound for Re zeta at 0x8001/0xe227d
+    cover=na  evidence=first-zero-neighbor/certificates.json
+  rom@z64-bind5 [Integration] open
+    Every analyzed ROM row matches the expected tables for this run
+    cover=na  evidence=formal/em_compositional/rom_bind.py
+  cuts@m2-cuts [Arithmetic] open, cover missing | waiting on products
+    Concrete RTL satisfies each guarded product equality with the right operands, valid alignment and latency
+    cover=missing  evidence=mul_pilot.sv
+  monitor@m2-pilot [EM-control] open, cover missing
+    Under guarded cuts, all monitored consumption events and operand pairs match at all relevant cycles
+    cover=missing  evidence=mul_pilot.sv
+  response@m2-pilot [EM-control] open, cover missing
+    Under guarded cuts from reset, prove a legal launch and associated completion within the pilot scope and cover a real response
+    cover=missing  evidence=run_mul_pilot.tcl
+  window@m2-pilot [EM-datapath] open, cover missing
+    Under the cut contracts, prove the result lies in the prescribed real component window and above its error
+    cover=missing  evidence=run_mul_pilot.tcl
+  BLOCKED
+cuts | 2 claims | 2 blocked | 1 ready for evidence work
+  cuts@m2-cuts [Arithmetic] open, cover missing | waiting on products
+    Concrete RTL satisfies each guarded product equality with the right operands, valid alignment and latency
+    cover=missing  evidence=mul_pilot.sv
+  products@m2-table [Arithmetic] granted
+    Trusted integer products with the correct signed widths for each listed operand pair
+    cover=na  evidence=build_pilot.py
+  BLOCKED
+suffix | 5 claims | 5 blocked | 4 ready for evidence work
+  certificate@q16-R [Numerics] granted
+  rom@z64-bind5 [Integration] open
+  prefix@m2-prefix [EM-control] open, cover missing
+  tail@m2-d200 [EM-datapath] reported
+  suffix@m2-joined [Integration] open | waiting on certificate, rom, prefix, tail
+  Next evidence work | certificate, rom, prefix, tail
+  BLOCKED
+reset | 6 claims | 6 blocked | 5 ready for evidence work
+  certificate@q16-R [Numerics] granted
+  rom@z64-bind5 [Integration] open
+  request@m2-reset [Integration] reported
+  completion@m2-reset [EM-control] open
+  numeric@m2-reset [EM-datapath] open
+  reset@m2-reset [Integration] open | waiting on certificate, rom, request, completion, numeric
+  Next evidence work | certificate, rom, request, completion, numeric
+  BLOCKED
+flow | 8 claims | 8 blocked | 6 ready for evidence work
+  host@z64-legal [Host] open, cover missing
+  controller@z64-ctrl [EM-control] reported, cover missing
+  mul_unit@z64-mul [Arithmetic] reported, cover missing
+  add_unit@z64-add [Arithmetic] reported, cover missing
+  npow_unit@z64-npow [Kernel] reported, cover missing
+  lockstep@z64-flow [EM-control] reported, cover missing
+  joint@z64-joint [Integration] open, cover missing | waiting on host, controller, mul_unit, add_unit, npow_unit
+  flow@z64-flow [Integration] open | waiting on joint, lockstep
+  Next evidence work | host, controller, mul_unit, add_unit, npow_unit, lockstep
+  BLOCKED
+progress | 9 claims | 9 blocked | 7 ready for evidence work
+  host@z64-legal [Host] open, cover missing
+  controller@z64-ctrl [EM-control] reported, cover missing
+  mul_unit@z64-mul [Arithmetic] reported, cover missing
+  add_unit@z64-add [Arithmetic] reported, cover missing
+  npow_unit@z64-npow [Kernel] reported, cover missing
+  npow_deadline@z64-npow [Kernel] open, cover missing
+  streams@z64-streams [Host] open, cover missing
+  joint@z64-joint [Integration] open, cover missing | waiting on host, controller, mul_unit, add_unit, npow_unit
+  progress@z64-progress [Integration] open, cover missing | waiting on joint, npow_deadline, streams
+  Next evidence work | host, controller, mul_unit, add_unit, npow_unit, npow_deadline, streams
+  BLOCKED
+progress --strict exit code (expected 1) = 1

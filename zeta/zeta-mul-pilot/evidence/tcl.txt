@@ -1,0 +1,6 @@
+PASS mock real, 0 stopats. Stage selection, exceptions, snapshots and real ROM preflight checked.
+PASS mock free, 14 stopats. Stage selection, exceptions, snapshots and real ROM preflight checked.
+PASS mock mant, 2 stopats. Stage selection, exceptions, snapshots and real ROM preflight checked.
+PASS mock mant_cexp, 9 stopats. Stage selection, exceptions, snapshots and real ROM preflight checked.
+PASS mock guarded, 14 stopats. Stage selection, exceptions, snapshots and real ROM preflight checked.
+PASS mock windows, 3 stopats. Stage selection, exceptions, snapshots and real ROM preflight checked.

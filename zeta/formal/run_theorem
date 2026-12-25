@@ -1,0 +1,24 @@
+
+---[ <embedded> ]------------------------------------------------------------------------------------------------------------------
+[1]   zeta_em_e2e.a_legal_q16:precondition1                                            covered         Bm            1    12.736 s     
+[2]   zeta_em_e2e.a_input_box:precondition1                                            covered         Bm            1    12.736 s     
+[3]   zeta_em_e2e.ap_result_has_request                                                undetermined    Tri     2319 -     234.312 s    
+[4]   zeta_em_e2e.ap_result_has_request:precondition1                                  undetermined    Mpcustom2    187 -   11149.085 s
+[5]   zeta_em_e2e.ap_rom_covers_request                                                proven          PRE    Infinite    0.000 s      
+[6]   zeta_em_e2e.ap_rom_covers_request:precondition1                                  covered         Bm            1    12.736 s     
+[7]   zeta_em_e2e.ap_flags_clear                                                       undetermined    AMcustom4   1879 -   19538.348 s
+[8]   zeta_em_e2e.ap_flags_clear:precondition1                                         undetermined    Mpcustom2    187 -   11149.085 s
+[9]   zeta_em_e2e.ap_result_normalized                                                 undetermined    Tri     2319 -     666.007 s    
+[10]  zeta_em_e2e.ap_result_normalized:precondition1                                   undetermined    Mpcustom2    187 -   11149.085 s
+[11]  zeta_em_e2e.offline_certificate.ap_offline_request_legal                         proven          PRE    Infinite    0.000 s      
+[12]  zeta_em_e2e.offline_certificate.ap_offline_request_legal:precondition1           covered         Bm            1    12.736 s     
+[13]  zeta_em_e2e.offline_certificate.ap_offline_single_result                         undetermined    Tri     2319 -     145.298 s    
+[14]  zeta_em_e2e.offline_certificate.ap_offline_single_result:precondition1           undetermined    Mpcustom2    187 -   11149.085 s
+[15]  zeta_em_e2e.offline_certificate.ap_offline_completes                             undetermined    K       9521 -     434.812 s    
+[16]  zeta_em_e2e.offline_certificate.ap_offline_completes:precondition1               covered         Bm            1    13.444 s     
+[17]  zeta_em_e2e.offline_certificate.ap_offline_rtl_enclosure                         undetermined    Tri     2319 -     158.255 s    
+[18]  zeta_em_e2e.offline_certificate.ap_offline_rtl_enclosure:precondition1           undetermined    Mpcustom2    187 -   11149.085 s
+[19]  zeta_em_e2e.offline_certificate.ap_offline_excludes_zero                         undetermined    AMcustom4   1998 -   19558.670 s
+[20]  zeta_em_e2e.offline_certificate.ap_offline_excludes_zero:precondition1           undetermined    Mpcustom2    187 -   11149.085 s
+[21]  zeta_em_e2e.offline_certificate.cp_offline_result                                undetermined    AMcustom4   2058 -   19460.699 s
+[22]  zeta_em_e2e.cp_result                                                            undetermined    Mpcustom2    187 -   11149.085 s

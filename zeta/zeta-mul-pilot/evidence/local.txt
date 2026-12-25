@@ -1,0 +1,5 @@
+PASS  reviewed chain, report-only, grant, bound, covers, mismatch, cycle, missing provider, evidence integrity
+PASS synthetic tests for matching, budgets, interruptions, limits, ratios and invalid data
+Mock status, threshold, PID change, disappearance and reuse checks passed.
+14 cutpoints, 2289 products, SV SHA256 686f03f7aa31074b146b3ad9b9b43a88bacf81d6e41b95e6b43c0f08ac25bd7f
+No trials. Cannot estimate the solve fraction or a speedup.

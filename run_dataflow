@@ -1,0 +1,8 @@
+Assert em_dataflow_top.dut.u_dataflow_checker.ap_df_launch_kind Gcustom9 21022 -  N/A 0 32768.6 <embedded>
+Assert em_dataflow_top.dut.u_dataflow_checker.ap_df_npow_operands Mpcustom2 911 -  N/A 0 24508.7 <embedded>
+Assert em_dataflow_top.dut.u_dataflow_checker.ap_df_mul_operands M 582 -  N/A 0 32393.6 <embedded>
+Assert em_dataflow_top.dut.u_dataflow_checker.ap_df_add_operands M 383 -  N/A 0 32389.8 <embedded>
+Assert em_dataflow_top.dut.u_dataflow_checker.ap_df_bern_beat C2custom10 41526 -  N/A 0 17795.7 <embedded>
+Assert em_dataflow_top.dut.u_dataflow_checker.ap_df_result M 937 -  N/A 0 27040.5 <embedded>
+Cover em_dataflow_top.dut.u_dataflow_checker.cp_df_result_full Mpcustom2 161 - 168 N/A 1 38.9 <embedded>
+Cover em_dataflow_top.dut.u_dataflow_checker.cp_df_result_ps_only Mpcustom2 12 N/A 1 0.6 <embedded>

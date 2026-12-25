@@ -1,0 +1,27 @@
+claim	owner	scope	status	cover	needs	evidence	guarantee
+certificate	Numerics	q16-R	granted	na	-	first-zero-neighbor/certificates.json	Trusted Arb enclosure and error bound for Re zeta at 0x8001/0xe227d
+rom	Integration	z64-bind5	open	na	-	formal/em_compositional/rom_bind.py	Every analyzed ROM row matches the expected tables for this run
+request	Integration	m2-reset	open	missing	-	-	Legal launch, ROM range and one associated result if returned
+completion	EM-control	m2-reset	open	missing	-	-	Every request in the fixed run completes by the harness deadline
+numeric	EM-datapath	m2-reset	open	missing	-	-	Flags clear, normalized result, real component in window and above error
+reset	Integration	m2-reset	open	na	certificate@q16-R,rom@z64-bind5,request@m2-reset,completion@m2-reset,numeric@m2-reset	run_first_zero_neighbor.tcl	Concrete one-request certificate from reset
+prefix	EM-control	m2-prefix	open	missing	-	formal/em_compositional/e2e/snapshots/first_zero_neighbor_m2_d200.sv	Prove each reset execution enters the pinned state with the correct request and no earlier output, or reprove the suffix using a weaker established invariant
+tail	EM-datapath	m2-d200	open	missing	-	-	Suffix result is in the real window and above error under the snapshot pins
+suffix	Integration	m2-joined	open	na	certificate@q16-R,rom@z64-bind5,prefix@m2-prefix,tail@m2-d200	run_first_zero_neighbor_snapshot.tcl	Connect prefix to a compatible suffix, preserving all state and time obligations
+products	Arithmetic	m2-table	granted	na	-	build_pilot.py	Trusted integer products with the correct signed widths for each listed operand pair
+cuts	Arithmetic	m2-cuts	open	missing	products@m2-table	mul_pilot.sv	Concrete RTL satisfies each guarded product equality with the right operands, valid alignment and latency
+monitor	EM-control	m2-pilot	open	missing	-	mul_pilot.sv	Under guarded cuts, all monitored consumption events and operand pairs match at all relevant cycles
+response	EM-control	m2-pilot	open	missing	-	run_mul_pilot.tcl	Under guarded cuts from reset, prove a legal launch and associated completion within the pilot scope and cover a real response
+window	EM-datapath	m2-pilot	open	missing	-	run_mul_pilot.tcl	Under the cut contracts, prove the result lies in the prescribed real component window and above its error
+pilot	Integration	m2-pilot	open	na	certificate@q16-R,rom@z64-bind5,cuts@m2-cuts,monitor@m2-pilot,response@m2-pilot,window@m2-pilot	run_mul_pilot.tcl	Compose the fixed M2 result with the concrete implementation and numerical certificate
+host	Host	z64-legal	open	missing	-	formal/em_compositional/dataflow/em_dataflow.sv:374-379	Host sends 1 <= N < 2^24-1 and full mode requires M >= 1
+controller	EM-control	z64-ctrl	reported	missing	-	formal/em_compositional/ctrl/em_ctrl_checker.sv:142-174	Under legal N and M and no stray done, the controller launches only idle units
+mul_unit	Arithmetic	z64-mul	reported	missing	-	formal/em_compositional/units/em_unit_contract.sv:58-75	Under single flight, mpf_mul responds only while busy with latency at most 5
+add_unit	Arithmetic	z64-add	reported	missing	-	formal/em_compositional/units/em_unit_contract.sv:77-93	Under single flight, mpf_add responds only while busy with latency at most 3
+npow_unit	Kernel	z64-npow	reported	missing	-	formal/em_compositional/units/em_unit_contract.sv:95-132	Under single flight, npow responds only while busy and accepts when idle
+joint	Integration	z64-joint	open	missing	host@z64-legal,controller@z64-ctrl,mul_unit@z64-mul,add_unit@z64-add,npow_unit@z64-npow	-	Prove common reset and the joint single-flight and no-stray-done invariant without circular grants
+lockstep	EM-control	z64-flow	reported	missing	-	formal/em_compositional/README.md:432-459	With legal requests and no stray done, ap_df_lockstep preserves call sequence, operands and abstract results
+flow	Integration	z64-flow	open	na	joint@z64-joint,lockstep@z64-flow	-	Discharge conditional dataflow assumptions for the integrated legal Z64 interface
+npow_deadline	Kernel	z64-npow	open	missing	-	formal/em_compositional/units/em_unit_contract.sv:116-120	Enable and prove a worst-case npow response deadline under single flight
+streams	Host	z64-streams	open	missing	-	rtl/common/zeta/euler_maclaurin_top.sv:49-55	Producer supplies requested beats within a stated stall bound, including N+2 ln entries and M Bernoulli terms in full mode
+progress	Integration	z64-progress	open	missing	joint@z64-joint,npow_deadline@z64-npow,streams@z64-streams	-	Prove top-level completion for each accepted legal request absent further reset

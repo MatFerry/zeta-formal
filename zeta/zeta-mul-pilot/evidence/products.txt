@@ -1,0 +1,15 @@
+14 cutpoints, 2289 products, SV SHA256 686f03f7aa31074b146b3ad9b9b43a88bacf81d6e41b95e6b43c0f08ac25bd7f
+slnn     120 x  96 to 228 sU   44 uses   44 distinct, ages 4..2430  e2e.dut.u_npow.p_slnn
+phase     64 x 136 to 200 UU   44 uses   43 distinct, ages 6..2432  e2e.dut.u_npow.u_phase.product
+mulk     120 x  96 to 216 ss   43 uses   43 distinct, ages 53..2433  e2e.dut.u_npow.u_exp.p_mulk
+kln2      24 x  96 to 216 ss   43 uses    4 distinct, ages 54..2434  e2e.dut.u_npow.u_exp.p_kln2
+horner   120 x 120 to 240 ss  903 uses  903 distinct, ages 55..2455  e2e.dut.u_npow.u_exp.p_horner
+z         86 x  96 to 182 UU   44 uses   43 distinct, ages 7..2433  e2e.dut.u_npow.u_cexp.p_z
+zre      120 x 120 to 240 ss  440 uses  430 distinct, ages 8..2443  e2e.dut.u_npow.u_cexp.p_zre
+zim      120 x 120 to 240 ss  440 uses  421 distinct, ages 8..2443  e2e.dut.u_npow.u_cexp.p_zim
+tc_re     96 x 120 to 216 ss   44 uses   43 distinct, ages 18..2444  e2e.dut.u_npow.u_cexp.p_tc_re
+ts_im     96 x 120 to 216 ss   44 uses   43 distinct, ages 18..2444  e2e.dut.u_npow.u_cexp.p_ts_im
+tc_im     96 x 120 to 216 ss   44 uses   43 distinct, ages 18..2444  e2e.dut.u_npow.u_cexp.p_tc_im
+ts_re     96 x 120 to 216 ss   44 uses   43 distinct, ages 18..2444  e2e.dut.u_npow.u_cexp.p_ts_re
+kernel    64 x  64 to 128 UU   88 uses   88 distinct, ages 28..2469  e2e.dut.u_npow.u_mul.p
+outer     64 x  64 to 128 UU   24 uses   24 distinct, ages 2352..2654  e2e.dut.u_mul.p

@@ -1,0 +1,6 @@
+# Analytical review queue, not a Jasper exclusion file. First point = free_zero witness.
+# Remaining three = independent nearby checks. No new Jasper traces are claimed.
+0x00008001	0x000e227d
+0x00007fff	0x000e227d
+0x00008001	0x000e227e
+0x00007fff	0x000e227e
